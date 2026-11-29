@@ -116,7 +116,8 @@ fun AppearanceScreen(onBack: () -> Unit) {
             if (debounce) delay(400)
             val body = UpdateUserDto(
                 preferences = mergePreferences(
-                    prefsRaw,
+                    // The blob as it is now: another device may have changed it.
+                    runCatching { app.network.currentServiceOf<AccountApi>()?.me()?.preferences }.getOrNull() ?: prefsRaw,
                     mapOf(
                         "preset" to JsonPrimitive(preset),
                         "accent" to JsonPrimitive(if (customOn) "custom" else "preset"),

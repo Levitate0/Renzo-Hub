@@ -156,7 +156,8 @@ fun SiteLoginsSection(snackbar: SnackbarHostState) {
                         val api = app.network.currentServiceOf<SourcesApi>()
                         runCatching {
                             api?.updateMe(UpdatePreferencesRequestDto(
-                                AutoBuyPrefs.merge(preferences, on)))
+                                // Merged into the blob as it is now, not as this screen last saw it.
+                                AutoBuyPrefs.merge(runCatching { api?.me()?.preferences }.getOrNull() ?: preferences, on)))
                         }.onSuccess { user -> if (user != null) preferences = user.preferences }
                             .onFailure { snackbar.showSnackbar("Couldn't save the auto-buy setting") }
                         savingAutoBuy = false

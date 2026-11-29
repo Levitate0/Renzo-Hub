@@ -270,15 +270,17 @@ fun WalkthroughOverlay(onFinish: () -> Unit) {
             val prefs = parsePrefs(current.preferences)
             val seen = (prefs["onboardedVersion"] as? JsonPrimitive)?.intOrNull ?: 0
             if (seen < ONBOARDING_VERSION) {
-                // Merge into the existing blob: theme/accent/priority keys live here too.
-                val merged = JsonObject(
-                    prefs.toMutableMap().apply {
-                        put("onboardedVersion", JsonPrimitive(ONBOARDING_VERSION))
-                    },
-                )
                 scope.launch {
                     // Non-fatal: they just might see the tour again on next load.
                     runCatching {
+                        // Merge into the blob as it is NOW (theme/accent/priority
+                        // keys live here too); the copy read at launch may be stale.
+                        val fresh = runCatching { api.me().preferences }.getOrNull() ?: current.preferences
+                        val merged = JsonObject(
+                            parsePrefs(fresh).toMutableMap().apply {
+                                put("onboardedVersion", JsonPrimitive(ONBOARDING_VERSION))
+                            },
+                        )
                         api.updateMe(preferencesUpdateBody(prefsJson.encodeToString(JsonObject.serializer(), merged)))
                     }
                 }

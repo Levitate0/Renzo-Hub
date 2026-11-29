@@ -189,7 +189,7 @@ internal fun DefaultPriorityOrderTab(api: SourcesApi?, snackbar: SnackbarHostSta
         scope.launch {
             saving = true
             val user = runCatching {
-                api?.updateMe(UpdatePreferencesRequestDto(mergePriorityPrefs(preferences, order.toList())))
+                api?.updateMe(UpdatePreferencesRequestDto(mergePriorityPrefs(runCatching { api?.me()?.preferences }.getOrNull() ?: preferences, order.toList())))
             }.getOrNull()
             if (user == null) {
                 snackbar.showSnackbar("Failed to save default priority order")
