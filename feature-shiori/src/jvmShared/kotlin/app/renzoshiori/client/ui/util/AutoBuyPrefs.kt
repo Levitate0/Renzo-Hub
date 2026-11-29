@@ -4,6 +4,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.buildJsonObject
 
 /**
@@ -24,5 +25,18 @@ object AutoBuyPrefs {
     fun merge(prefs: String?, enabled: Boolean): String = buildJsonObject {
         obj(prefs)?.forEach { (k, v) -> if (k != KEY) put(k, v) }
         put(KEY, JsonPrimitive(enabled))
+    }.toString()
+
+    /** Auto-buy's limits (autobuy-prefs.ts AUTO_BUY_LIMIT_DEFAULTS; the server's UserPriorityPrefsExtensions). */
+    const val MAX_COINS = "autoBuyMaxCoins"
+    const val MAX_PER_DAY = "autoBuyMaxPerDay"
+    private val LIMIT_DEFAULTS = mapOf(MAX_COINS to 100, MAX_PER_DAY to 20)
+
+    fun limit(prefs: String?, key: String): Int =
+        (obj(prefs)?.get(key) as? JsonPrimitive)?.intOrNull?.takeIf { it > 0 } ?: LIMIT_DEFAULTS.getValue(key)
+
+    fun mergeLimit(prefs: String?, key: String, value: Int): String = buildJsonObject {
+        obj(prefs)?.forEach { (k, v) -> if (k != key) put(k, v) }
+        put(key, JsonPrimitive(value))
     }.toString()
 }

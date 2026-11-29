@@ -91,6 +91,31 @@ fun SiteLoginsSection(snackbar: SnackbarHostState) {
     }
     val autoBuy = AutoBuyPrefs.parse(preferences)
 
+    // Spending limits (site-logins-section.tsx): saved a moment after typing stops.
+    var maxCoins by remember { mutableStateOf("") }
+    var maxPerDay by remember { mutableStateOf("") }
+    LaunchedEffect(preferences) {
+        if (preferences != null) {
+            maxCoins = AutoBuyPrefs.limit(preferences, AutoBuyPrefs.MAX_COINS).toString()
+            maxPerDay = AutoBuyPrefs.limit(preferences, AutoBuyPrefs.MAX_PER_DAY).toString()
+        }
+    }
+    val limitJobs = remember { mutableMapOf<String, kotlinx.coroutines.Job>() }
+    fun saveLimit(key: String, raw: String) {
+        limitJobs[key]?.cancel()
+        val n = raw.trim().toIntOrNull() ?: return
+        if (n < 1 || n == AutoBuyPrefs.limit(preferences, key)) return
+        limitJobs[key] = scope.launch {
+            kotlinx.coroutines.delay(800)
+            val api = app.network.currentServiceOf<SourcesApi>()
+            runCatching {
+                api?.updateMe(UpdatePreferencesRequestDto(
+                    AutoBuyPrefs.mergeLimit(runCatching { api?.me()?.preferences }.getOrNull() ?: preferences, key, n)))
+            }.onSuccess { user -> if (user != null) preferences = user.preferences }
+                .onFailure { snackbar.showSnackbar("Couldn't save the auto-buy limit") }
+        }
+    }
+
     suspend fun refresh() {
         val api = app.network.currentServiceOf<SiteAuthApi>() ?: return
         runCatching {
@@ -162,6 +187,38 @@ fun SiteLoginsSection(snackbar: SnackbarHostState) {
                             .onFailure { snackbar.showSnackbar("Couldn't save the auto-buy setting") }
                         savingAutoBuy = false
                     }
+                },
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+        // Web: `grid grid-cols-1 gap-3 sm:grid-cols-2` — the two limits.
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(8.dp))
+                .border(1.dp, RenzoColors.Border.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
+                .background(RenzoColors.Muted.copy(alpha = 0.2f))
+                .padding(12.dp),
+        ) {
+            PairRow(
+                stackedGap = 12,
+                left = {
+                    LabelledField(
+                        label = "Most coins per chapter",
+                        value = maxCoins,
+                        onValueChange = { maxCoins = it; saveLimit(AutoBuyPrefs.MAX_COINS, it) },
+                        hint = "A chapter that costs more, or whose price can't be read, is left for you to buy.",
+                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Number,
+                    )
+                },
+                right = {
+                    LabelledField(
+                        label = "Most chapters per day",
+                        value = maxPerDay,
+                        onValueChange = { maxPerDay = it; saveLimit(AutoBuyPrefs.MAX_PER_DAY, it) },
+                        hint = "Counted over the last 24 hours, including buys the site didn't confirm.",
+                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Number,
+                    )
                 },
             )
         }
