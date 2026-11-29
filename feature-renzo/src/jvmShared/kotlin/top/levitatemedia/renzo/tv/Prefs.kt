@@ -90,6 +90,31 @@ class Prefs {
     // (watchedThrough), not a position inside one, so there is nothing to sync
     // to. Works identically for streamed and downloaded episodes.
 
+    /**
+     * Episodes finished while the server couldn't be reached, as titleId ->
+     * highest episode, sent through /watched (which only advances) when it is
+     * back. The mark used to be dropped (review finding 59); the web keeps the
+     * same queue (offline.ts flushWatched).
+     */
+    fun pendingWatched(): Map<Int, Int> =
+        (p.getString("pendingWatched", null) ?: "").split(',').mapNotNull { e ->
+            val (id, ep) = e.split(':').takeIf { it.size == 2 } ?: return@mapNotNull null
+            (id.toIntOrNull() ?: return@mapNotNull null) to (ep.toIntOrNull() ?: return@mapNotNull null)
+        }.toMap()
+
+    fun queueWatched(titleId: Int, ep: Int) {
+        val m = pendingWatched().toMutableMap()
+        m[titleId] = maxOf(m[titleId] ?: 0, ep)
+        p.putString("pendingWatched", m.entries.joinToString(",") { "${it.key}:${it.value}" })
+    }
+
+    /** Drops a queued mark once /watched has taken it (a later, higher one stays). */
+    fun watchedSent(titleId: Int, ep: Int) {
+        val m = pendingWatched().toMutableMap()
+        if ((m[titleId] ?: return) <= ep) m.remove(titleId)
+        p.putString("pendingWatched", m.entries.joinToString(",") { "${it.key}:${it.value}" })
+    }
+
     /** Saved position for "{titleId}:{ep}", or 0 when there is nothing to resume. */
     fun resumePositionMs(key: String): Long = p.getLong("resume:$key", 0L)
 

@@ -382,7 +382,16 @@ private fun EpisodePage(
                 app.prefs.clearResumePosition(resumeKey)
                 session.resume = session.resume - ep.toString()
                 session.watchedThrough = maxOf(session.watchedThrough, ep)
-                val serverNext = runCatching { app.repo.markWatched(titleId, ep).upNext }.getOrNull()
+                // Cancellation rethrown (runCatching swallowed it, finding 119);
+                // a mark that couldn't reach the server is queued (59).
+                val serverNext = try {
+                    app.repo.markWatched(titleId, ep).upNext
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    if (e is java.io.IOException) app.prefs.queueWatched(titleId, ep)
+                    null
+                }
                 val d = session.detail
                 val next = serverNext ?: d?.episodeList?.firstOrNull { it.number == ep + 1 }
                     ?.takeIf { d.type != "movie" && !isUnaired(it, d, todayIso) }?.number

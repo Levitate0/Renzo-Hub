@@ -437,7 +437,17 @@ private fun PlayerContent(
                         scope.launch {
                             val next = try {
                                 app.repo.markWatched(titleId, ep).upNext
-                            } catch (_: Exception) { null }
+                            } catch (e: kotlinx.coroutines.CancellationException) {
+                                // Leaving the player mid-request: rethrown, or
+                                // the null below navigated away a second time
+                                // (review finding 119).
+                                throw e
+                            } catch (e: Exception) {
+                                // Couldn't reach the server: kept for later
+                                // instead of lost (finding 59).
+                                if (e is java.io.IOException) app.prefs.queueWatched(titleId, ep)
+                                null
+                            }
                             when {
                                 next == null -> onExit()
                                 // The web's Autoplay off: stay on the ended episode.

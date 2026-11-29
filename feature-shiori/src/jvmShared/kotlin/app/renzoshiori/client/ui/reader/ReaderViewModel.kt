@@ -848,6 +848,9 @@ class ReaderViewModel(
                         lastReadPage = page1,
                         totalPages = total,
                         filename = seg.filename,
+                        // The server completed the chapter at the last page
+                        // whatever this setting said (review finding 52).
+                        autoComplete = _state.value.settings.autoMarkRead,
                     ),
                 )
             }.onFailure { if (it is java.io.IOException) unreachable = true }

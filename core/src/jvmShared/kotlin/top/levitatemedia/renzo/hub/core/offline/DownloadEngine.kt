@@ -35,6 +35,7 @@ class DownloadEngine(
     private val onStatus: (text: String, done: Int, total: Int) -> Unit = { _, _, _ -> },
 ) {
     private val running = AtomicBoolean(false)
+    @Volatile private var blockedMidJob = false
 
     /** Storage writes are not safe to interleave; serialise them. */
     private val writeLock = Mutex()
@@ -69,11 +70,12 @@ class DownloadEngine(
                 // cellular is not something to do by accident. The job stays
                 // on the queue untouched and resumes next start.
                 if (isBlocked()) break
+                blockedMidJob = false
                 runCatching { runJob(job) }
-                // Stopped or cancelled part-way (runCatching swallows the
-                // cancellation of a destroyed service): it stays queued and
-                // resumes next start.
-                if (!running.get() || !kotlinx.coroutines.currentCoroutineContext().isActive) break
+                // Stopped, cancelled (runCatching swallows the cancellation of
+                // a destroyed service) or put on mobile data part-way: it stays
+                // queued and resumes next start, skipping finished items.
+                if (!running.get() || blockedMidJob || !kotlinx.coroutines.currentCoroutineContext().isActive) break
                 queue.finished(job)
             }
         } finally {
@@ -94,6 +96,9 @@ class DownloadEngine(
         val total = job.items.size
         job.items.forEachIndexed { i, item ->
             if (!running.get()) return
+            // Per item, not per job: a season started on Wi-Fi went on over
+            // mobile data after the phone left it (review finding 58).
+            if (isBlocked()) { blockedMidJob = true; return }
 
             DownloadBus.emit(
                 DownloadProgress(
@@ -282,8 +287,12 @@ class DownloadEngine(
 
             val out = fetch(
                 job.target, job.baseUrl, url, relPath,
-                resumable = true, expectTotal = expectTotal, onProgress = onProgress,
+                resumable = true, expectTotal = expectTotal, onProgress = onProgress, checkSpace = true,
             )
+            if (out.noSpace) {
+                runCatching { store.deletePath(relPath) }
+                return -1
+            }
 
             if (out.mismatch) {
                 // Different file behind the new link — start over rather than
@@ -330,6 +339,8 @@ class DownloadEngine(
         val total: Long = -1L,
         /** The resource is a different size than last time: a DIFFERENT file. */
         val mismatch: Boolean = false,
+        /** Not started: what is left to write doesn't fit on the device. */
+        val noSpace: Boolean = false,
     )
 
     /**
@@ -353,6 +364,7 @@ class DownloadEngine(
         resumable: Boolean,
         expectTotal: Long = -1L,
         onProgress: ((Long, Long) -> Unit)?,
+        checkSpace: Boolean = false,
     ): FetchOutcome {
         val absolute = if (url.startsWith("http", ignoreCase = true)) url else baseUrl.trimEnd('/') + url
         val already = if (resumable) store.sizeOf(relPath) else 0L
@@ -388,6 +400,15 @@ class DownloadEngine(
 
                 if (expectTotal > 0 && total > 0 && total != expectTotal) {
                     return FetchOutcome(0, false, total, mismatch = true)
+                }
+                // Before writing, now that the size is known: checked after
+                // the whole body, a full device was found only once it was
+                // full, with a partial file the app can't show (review
+                // finding 57).
+                if (checkSpace && total > 0) {
+                    val left = total - (if (resumed) already else 0L)
+                    if (left > 0 && store.usableSpaceBytes() in 1 until (left + SPACE_MARGIN_BYTES))
+                        return FetchOutcome(0, false, total, noSpace = true)
                 }
 
                 val out = store.openOutput(relPath, append = resumed)

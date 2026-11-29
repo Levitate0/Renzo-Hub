@@ -147,6 +147,10 @@ data class TitleDetail(
     val english: String? = null,
     val year: Int? = null,
     val episodeCount: Int? = null,
+    /** How many have aired. The server calls it airedEpisodes; under the old
+     *  name it was never filled, so Play could pick an unaired episode
+     *  (review finding 66). */
+    @kotlinx.serialization.SerialName("airedEpisodes")
     val availableEpisodes: Int? = null,
     val description: String? = null,
     val genres: List<String> = emptyList(),
@@ -441,18 +445,23 @@ data class TrackEntry(
 data class Tracking(
     val anilist: TrackEntry? = null,
     val mal: TrackEntry? = null,
+    /** Kitsu, as the web reads it: a Kitsu-only user was told to connect a
+     *  tracker (review finding 68). */
+    val kitsu: TrackEntry? = null,
     val anilistConnected: Boolean = false,
     val malConnected: Boolean = false,
+    val kitsuConnected: Boolean = false,
 ) {
-    val connected: Boolean get() = anilistConnected || malConnected
+    val connected: Boolean get() = anilistConnected || malConnected || kitsuConnected
 
-    /** Display prefers AniList (web `tracking-row.tsx:46`). */
-    val entry: TrackEntry? get() = anilist ?: mal
+    /** Display prefers AniList, then MAL, then Kitsu (web `tracking-row.tsx:49`). */
+    val entry: TrackEntry? get() = anilist ?: mal ?: kitsu
 
-    /** Web `tracking-row.tsx:38-41`. */
+    /** Web `tracking-row.tsx:40-43`. */
     val providers: List<String> get() = buildList {
         if (anilistConnected) add("AniList")
         if (malConnected) add("MyAnimeList")
+        if (kitsuConnected) add("Kitsu")
     }
 }
 

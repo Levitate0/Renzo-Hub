@@ -1,5 +1,7 @@
 package top.levitatemedia.renzo.tv
 
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -176,9 +178,16 @@ private fun AppRoot(app: AppServices, onSwitchApp: (() -> Unit)?, onSessionLost:
         mutableStateOf(app.demoOverlayAccount)
     }
 
-    val doLogout = {
-        nav.stack.clear(); nav.stack.add(Screen.Tabs)
-        onSessionLost()
+    // Tells the server first, so the session is revoked there too: signing out
+    // only forgot it on this device and the cookie stayed valid (review
+    // finding 61). Bounded, so an unreachable server can't hold up sign-out.
+    val logoutScope = rememberCoroutineScope()
+    val doLogout: () -> Unit = {
+        logoutScope.launch {
+            kotlinx.coroutines.withTimeoutOrNull(5_000) { app.repo.logout() }
+            nav.stack.clear(); nav.stack.add(Screen.Tabs)
+            onSessionLost()
+        }
     }
     val doChangeServer = {
         app.prefs.forgetServer()
@@ -201,6 +210,18 @@ private fun AppRoot(app: AppServices, onSwitchApp: (() -> Unit)?, onSessionLost:
         while (true) {
             try { app.updatesCount.value = app.repo.updates().size } catch (_: Exception) {}
             kotlinx.coroutines.delay(120_000)
+        }
+    }
+    // Watched marks made while offline (Prefs.pendingWatched), sent once the
+    // server answers again.
+    LaunchedEffect(Unit) {
+        while (true) {
+            for ((id, ep) in app.prefs.pendingWatched()) {
+                try { app.repo.markWatched(id, ep); app.prefs.watchedSent(id, ep) }
+                catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                catch (_: Exception) { break }
+            }
+            kotlinx.coroutines.delay(30_000)
         }
     }
 

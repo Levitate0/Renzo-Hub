@@ -153,8 +153,10 @@ class Repo(val client: ApiClient) {
         return Tracking(
             anilist = entry("anilist"),
             mal = entry("mal"),
+            kitsu = entry("kitsu"),
             anilistConnected = obj.containsKey("anilist"),
             malConnected = obj.containsKey("mal"),
+            kitsuConnected = obj.containsKey("kitsu"),
         )
     }
 

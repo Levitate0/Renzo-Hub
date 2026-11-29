@@ -175,6 +175,8 @@ data class ReaderProgressRequestDto(
     val lastReadPage: Int,
     val totalPages: Int,
     val filename: String? = null,
+    /** False when "mark read on last page" is off (Shiori 1.6.22+; older servers ignore it). */
+    val autoComplete: Boolean? = null,
 )
 
 @Serializable
