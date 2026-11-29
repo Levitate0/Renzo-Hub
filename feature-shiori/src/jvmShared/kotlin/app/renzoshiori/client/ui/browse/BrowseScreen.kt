@@ -191,6 +191,10 @@ fun BrowseScreen(
     var firstPageItems by remember { mutableStateOf<List<LatestSeriesRowDto>>(emptyList()) }
     var currentPage by remember { mutableStateOf(0) }
     var hasMore by remember { mutableStateOf(true) }
+    // A failed "load more": no more automatic paging until a retry. The page
+    // counter had already moved on, so the next scroll skipped the failed page,
+    // and with the server down it requested page after page (review finding 118).
+    var loadMoreFailed by remember { mutableStateOf(false) }
     var isLoading by remember { mutableStateOf(true) }
     var isLoadingMore by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -226,6 +230,7 @@ fun BrowseScreen(
         firstPageItems = emptyList()
         currentPage = 0
         hasMore = true
+        loadMoreFailed = false
     }
 
     LaunchedEffect(searchTerm, selectedSourceId, genreSignature, currentPage, refreshTick) {
@@ -258,8 +263,12 @@ fun BrowseScreen(
                     items = items + rows
                 }
                 hasMore = rows.size >= ITEMS_PER_PAGE
+                loadMoreFailed = false
             }
-            .onFailure { error = it.message ?: "Error loading latest series" }
+            .onFailure {
+                error = it.message ?: "Error loading latest series"
+                if (currentPage > 0) loadMoreFailed = true
+            }
         isLoading = false
         isLoadingMore = false
         refreshing = false
@@ -308,8 +317,8 @@ fun BrowseScreen(
             total > 0 && lastVisible >= total - 6
         }
     }
-    LaunchedEffect(shouldLoadMore, hasMore, isLoading, isLoadingMore) {
-        if (shouldLoadMore && hasMore && !isLoading && !isLoadingMore) {
+    LaunchedEffect(shouldLoadMore, hasMore, isLoading, isLoadingMore, loadMoreFailed) {
+        if (shouldLoadMore && hasMore && !isLoading && !isLoadingMore && !loadMoreFailed) {
             currentPage += 1
         }
     }

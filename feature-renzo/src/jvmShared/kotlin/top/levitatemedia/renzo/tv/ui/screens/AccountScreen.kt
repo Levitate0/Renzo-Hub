@@ -1087,7 +1087,7 @@ private fun ApiKeyPane(app: AppServices) {
                         buildAnnotatedString {
                             append("Keep this secret — anyone with it can stream through your Real-Debrid. ")
                             u("Regenerate")
-                            append(" if it leaks (updates needed anywhere you used it).")
+                            append(" if it leaks (updates needed anywhere you used it). Changing your password doesn't change it; resetting a forgotten password does.")
                         },
                         onClick = { confirmRotate = true },
                     )

@@ -168,9 +168,13 @@ internal class VlcVideoPlayer(private val vlc: VlcRuntime.Handle) {
         if (lib.libvlc_media_player_play(mp) != 0) status.value = Status.Error
     }
 
-    fun setPaused(paused: Boolean) = lib.libvlc_media_player_set_pause(mp, if (paused) 1 else 0)
+    // Every call after release() returns without touching libVLC: the native
+    // player is freed, and "Try again" with subtitles up called into it and
+    // crashed the app (review finding 120).
+    fun setPaused(paused: Boolean) { if (!released) lib.libvlc_media_player_set_pause(mp, if (paused) 1 else 0) }
 
     fun togglePause() {
+        if (released) return
         when (status.value) {
             // Replay after a cancelled auto-next: a fresh media WITHOUT the resume
             // start-time — reusing the old one would jump back to where it began.
@@ -181,6 +185,7 @@ internal class VlcVideoPlayer(private val vlc: VlcRuntime.Handle) {
     }
 
     fun seekTo(ms: Long) {
+        if (released) return
         val dur = durationMs.value
         lib.libvlc_media_player_set_time(mp, if (dur > 0) ms.coerceIn(0L, dur) else ms.coerceAtLeast(0L))
         positionMs.value = if (dur > 0) ms.coerceIn(0L, dur) else ms.coerceAtLeast(0L)
@@ -189,14 +194,15 @@ internal class VlcVideoPlayer(private val vlc: VlcRuntime.Handle) {
     fun seekBy(deltaMs: Long) = seekTo(currentTimeMs() + deltaMs)
 
     /** 0..200 (libVLC's scale; 100 = unity). */
-    fun setVolume(volume: Int) { lib.libvlc_audio_set_volume(mp, volume.coerceIn(0, 200)) }
+    fun setVolume(volume: Int) { if (!released) lib.libvlc_audio_set_volume(mp, volume.coerceIn(0, 200)) }
 
-    fun setRate(rate: Float) { lib.libvlc_media_player_set_rate(mp, rate) }
+    fun setRate(rate: Float) { if (!released) lib.libvlc_media_player_set_rate(mp, rate) }
 
-    fun currentTimeMs(): Long = lib.libvlc_media_player_get_time(mp).coerceAtLeast(0L)
+    fun currentTimeMs(): Long = if (released) 0L else lib.libvlc_media_player_get_time(mp).coerceAtLeast(0L)
 
     /** The stream's audio tracks (dual-audio releases carry two). "Disable" is left out. */
     fun audioTracks(): List<TrackDescription> {
+        if (released) return emptyList()
         val head = lib.libvlc_audio_get_track_description(mp) ?: return emptyList()
         val out = mutableListOf<TrackDescription>()
         try {
@@ -213,9 +219,9 @@ internal class VlcVideoPlayer(private val vlc: VlcRuntime.Handle) {
         return out
     }
 
-    fun audioTrack(): Int = lib.libvlc_audio_get_track(mp)
+    fun audioTrack(): Int = if (released) -1 else lib.libvlc_audio_get_track(mp)
 
-    fun setAudioTrack(id: Int) { lib.libvlc_audio_set_track(mp, id) }
+    fun setAudioTrack(id: Int) { if (!released) lib.libvlc_audio_set_track(mp, id) }
 
     /**
      * UI thread: move the newest decoded frame into [frame]. Returns true when the
