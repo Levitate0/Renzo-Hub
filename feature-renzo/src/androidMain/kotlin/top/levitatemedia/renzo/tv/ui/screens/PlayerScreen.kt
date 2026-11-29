@@ -241,8 +241,12 @@ private fun PlayerContent(
     LaunchedEffect(titleId, ep) {
         val local = app.prefs.resumePositionMs(resumeKey)
         if (!readyOnce) resumeMs = local
-        val remote = runCatching { app.repo.resumePoints(titleId)[ep.toString()] }.getOrNull()
-        val target = remote?.positionMs ?: local
+        // "The server has no point" and "the read failed" are different: the
+        // first means it was cleared or finished elsewhere and wins over this
+        // device's copy; only a failed read falls back to the local one
+        // (CR-5, as the desktop player's resumeReadOk already does).
+        val points = runCatching { app.repo.resumePoints(titleId) }.getOrNull()
+        val target = if (points != null) points[ep.toString()]?.positionMs ?: 0L else local
         val p = player
         if (readyOnce && p != null) {
             val started = if (local > 0L) local else 0L

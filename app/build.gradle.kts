@@ -27,8 +27,8 @@ android {
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
         // Above tv-native's 44 — the Hub upgrades those installs in place.
-        versionCode = 91
-        versionName = "1.6.22"
+        versionCode = 92
+        versionName = "1.6.23"
     }
 
     signingConfigs {

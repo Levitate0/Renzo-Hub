@@ -57,6 +57,13 @@ object OfflineSync {
         val totalPages: Int = 0,
         val filename: String? = null,
         val completed: Boolean = false,
+        /**
+         * Who read it. A queued read used to go to whoever was signed in at the
+         * next flush, so on a shared tablet user A's offline reading landed on
+         * user B's account (review finding 16). Null for entries queued before
+         * this field existed.
+         */
+        val user: String? = null,
     )
 
     @Serializable
@@ -79,6 +86,8 @@ object OfflineSync {
     val revision: StateFlow<Int> = _revision.asStateFlow()
 
     private val store get() = ShioriRuntime.app.offlineStore
+
+    private fun currentUser(): String? = ShioriRuntime.app.tokenStore.lastUsername?.lowercase()
 
     fun autoPurgeEnabled(): Boolean = store.kvGet(AUTO_PURGE_KEY) != "off"
 
@@ -106,10 +115,11 @@ object OfflineSync {
     ) {
         synchronized(kvLock) {
             val list = readPending()
-            val old = list.firstOrNull { it.seriesId == seriesId && it.chapterNumber == chapterNumber }
+            val user = currentUser()
+            val old = list.firstOrNull { it.seriesId == seriesId && it.chapterNumber == chapterNumber && it.user == user }
             val entry = Pending(
                 seriesId, chapterNumber, lastReadPage, totalPages,
-                filename ?: old?.filename, completed || old?.completed == true,
+                filename ?: old?.filename, completed || old?.completed == true, user,
             )
             writePending(list.filterNot { it === old } + entry)
         }
@@ -120,9 +130,9 @@ object OfflineSync {
     fun forget(seriesId: String, chapterNumber: Double) {
         synchronized(kvLock) {
             val list = readPending()
-            if (list.any { it.seriesId == seriesId && it.chapterNumber == chapterNumber }) {
-                writePending(list.filterNot { it.seriesId == seriesId && it.chapterNumber == chapterNumber })
-            }
+            val me = currentUser()
+            fun mine(p: Pending) = p.seriesId == seriesId && p.chapterNumber == chapterNumber && (p.user == null || p.user == me)
+            if (list.any(::mine)) writePending(list.filterNot(::mine))
         }
     }
 
@@ -167,7 +177,10 @@ object OfflineSync {
             val n = l.chapterNumber ?: return@mapNotNull null
             if (l.seriesId.isBlank()) null else Pending(l.seriesId, n, completed = true)
         }
-        val snapshot = readPending()
+        // Only this account's reads (and untagged older ones); another user's
+        // stay queued until they sign in again.
+        val me = currentUser()
+        val snapshot = readPending().filter { it.user == null || it.user == me }
         val work = (snapshot + legacy)
         if (work.isEmpty()) {
             store.kvSet(LEGACY_PENDING_KEY, "")
