@@ -68,6 +68,12 @@ class HubActivity : ComponentActivity() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         AndroidReleasePlatform.permissionAsker = askNotify
         openFromIntent(intent)
+        // Downloads left queued (the app or its service was killed mid-batch)
+        // start again with the app; nothing else restarted them (review
+        // finding 15). From the Activity: a foreground service may not be
+        // started from a background process start on Android 12+.
+        if (!top.levitatemedia.renzo.hub.core.offline.DownloadQueue().isEmpty())
+            runCatching { top.levitatemedia.renzo.hub.core.offline.HubDownloads.start() }
 
         setContent {
             // The picker is shown every time the app comes to the foreground,

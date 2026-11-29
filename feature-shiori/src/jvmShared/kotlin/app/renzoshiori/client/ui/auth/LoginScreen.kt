@@ -70,7 +70,7 @@ fun LoginScreen(
         TvPairingScreen(
             serverUrl = step.serverUrl,
             deviceName = top.levitatemedia.renzo.hub.core.HubPlatform.deviceName,
-            onPaired = { token, user, username -> vm.acceptPairedSession(token, user, username) },
+            onPaired = { token, user, username, refresh -> vm.acceptPairedSession(token, user, username, refresh) },
             onUsePassword = { pairing = false },
         )
         return

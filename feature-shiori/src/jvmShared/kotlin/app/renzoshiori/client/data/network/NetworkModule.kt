@@ -75,8 +75,11 @@ private class RefreshCookieJar(private val tokenStore: TokenStore) : CookieJar {
         // clears it by expiring it), so the value is checked rather than just its
         // presence: storing "" would leave a token that is not null and not
         // usable, and the next refresh would spend a round trip proving it.
-        cookies.firstOrNull { it.name == REFRESH_COOKIE }?.let {
-            tokenStore.refreshCookie = it.value.takeIf { value -> value.isNotBlank() && it.expiresAt > now }
+        // The server also expires a copy on an older path in the same
+        // response (Shiori 1.6.19+), so the live value wins over a deletion.
+        val refresh = cookies.filter { it.name == REFRESH_COOKIE }
+        if (refresh.isNotEmpty()) {
+            tokenStore.refreshCookie = refresh.firstOrNull { it.value.isNotBlank() && it.expiresAt > now }?.value
         }
     }
 

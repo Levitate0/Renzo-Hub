@@ -22,19 +22,22 @@ class DownloadQueue {
         write(all)
     }
 
+    /**
+     * The job at the head, left in place. It is removed with [finished] only
+     * once it has run, so a batch interrupted part-way (the service killed,
+     * the window closed) is still queued and resumes, skipping the items
+     * already complete. take() used to remove it before anything ran, and an
+     * interrupted season download was silently lost (review finding 15).
+     */
     @Synchronized
-    fun take(): DownloadJob? {
-        val all = peekAll().toMutableList()
-        if (all.isEmpty()) return null
-        val first = all.removeAt(0)
-        write(all)
-        return first
-    }
+    fun head(): DownloadJob? = peekAll().firstOrNull()
 
-    /** Put a job back at the head — used when the queue is paused mid-drain. */
+    /** Removes [job] (the head [head] returned) after it has run. */
     @Synchronized
-    fun pushFront(job: DownloadJob) {
-        write(listOf(job) + peekAll())
+    fun finished(job: DownloadJob) {
+        val all = peekAll().toMutableList()
+        val i = all.indexOf(job)
+        if (i >= 0) { all.removeAt(i); write(all) }
     }
 
     @Synchronized

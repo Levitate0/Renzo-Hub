@@ -306,12 +306,14 @@ class AuthViewModel : ViewModel() {
      *
      * Deliberately the SAME landing as [login] — the session model does not
      * change because a television was involved, so everything downstream is
-     * unaware. The refresh cookie arrives via Set-Cookie and is persisted by
-     * RefreshCookieJar, which is what keeps the TV signed in for the full
-     * remember-me window rather than 24 hours.
+     * unaware. The refresh cookie arrives via Set-Cookie on the pairing
+     * client's response, which has no cookie jar, so the screen hands it over
+     * here; it is what keeps the TV signed in for the full remember-me window
+     * rather than 24 hours.
      */
-    fun acceptPairedSession(token: String, user: UserDto, username: String?) {
+    fun acceptPairedSession(token: String, user: UserDto, username: String?, refreshCookie: String? = null) {
         tokenStore.accessToken = token
+        if (refreshCookie != null) tokenStore.refreshCookie = refreshCookie
         tokenStore.lastUsername = username ?: user.username
         _passwordFlow.value = PasswordFlowState()
         _state.value = AuthUiState(step = AuthStep.SignedIn(user))

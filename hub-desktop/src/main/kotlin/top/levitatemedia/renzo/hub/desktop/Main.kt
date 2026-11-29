@@ -48,6 +48,9 @@ fun main() {
     // mirror of RenzoApp.onCreate + HubApplication on Android.
     ShioriDesktop.install(debugHttp = System.getenv("RENZO_HTTP_DEBUG") == "1")
     RenzoDesktop.install()
+    // Downloads left queued by a closed window resume with the app (finding 15).
+    if (!top.levitatemedia.renzo.hub.core.offline.DownloadQueue().isEmpty())
+        runCatching { top.levitatemedia.renzo.hub.core.offline.HubDownloads.start() }
     application {
         // Without an explicit icon Windows shows javaw's default coffee cup on
         // the taskbar — the process is javaw.exe, so the window must brand itself.

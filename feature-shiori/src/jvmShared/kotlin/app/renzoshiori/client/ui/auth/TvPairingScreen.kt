@@ -1,5 +1,6 @@
 package app.renzoshiori.client.ui.auth
 
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -46,7 +47,7 @@ import top.levitatemedia.renzo.hub.core.tv.TvPollState
 fun TvPairingScreen(
     serverUrl: String,
     deviceName: String,
-    onPaired: (token: String, user: UserDto, username: String?) -> Unit,
+    onPaired: (token: String, user: UserDto, username: String?, refreshCookie: String?) -> Unit,
     onUsePassword: () -> Unit,
 ) {
     val client = remember(serverUrl) { TvPairingClient(serverUrl) }
@@ -91,7 +92,18 @@ fun TvPairingScreen(
                 if (parsed == null) {
                     error = "The server approved this device but sent something unreadable."
                 } else {
-                    onPaired(parsed.first, parsed.second, parsed.second.username)
+                    // The remember-me cookie rides on the approval response. This
+                    // screen's own client has no cookie jar, so it was never kept
+                    // and the TV signed out when the 24-hour token ran out
+                    // (review finding 17). Same rule as RefreshCookieJar.
+                    val now = System.currentTimeMillis()
+                    val url = serverUrl.toHttpUrlOrNull()
+                    val refresh = url?.let { u ->
+                        result.setCookies.mapNotNull { okhttp3.Cookie.parse(u, it) }
+                            .firstOrNull { it.name == "refresh_token" && it.value.isNotBlank() && it.expiresAt > now }
+                            ?.value
+                    }
+                    onPaired(parsed.first, parsed.second, parsed.second.username, refresh)
                 }
             }
             is TvPollState.Failed -> error = result.reason

@@ -587,5 +587,6 @@ fun archiveResultDisplay(result: Int): Pair<String, Color> = when (result) {
     1 -> "Not an Archive" to Red500
     2 -> "No Images" to Yellow500
     3 -> "Not Found" to Red500
+    4 -> "Couldn't read (kept)" to Yellow500
     else -> "Unknown" to Gray500
 }

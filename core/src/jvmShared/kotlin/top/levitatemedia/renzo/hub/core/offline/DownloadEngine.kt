@@ -1,5 +1,7 @@
 package top.levitatemedia.renzo.hub.core.offline
 
+import kotlinx.coroutines.isActive
+
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -62,15 +64,17 @@ class DownloadEngine(
         if (!running.compareAndSet(false, true)) return
         try {
             while (running.get()) {
-                val job = queue.take() ?: break
+                val job = queue.head() ?: break
                 // Wi-Fi-only is on by default on Android: a 3 GB episode over
-                // cellular is not something to do by accident. The job goes
-                // back on the queue untouched and resumes next start.
-                if (isBlocked()) {
-                    queue.pushFront(job)
-                    break
-                }
+                // cellular is not something to do by accident. The job stays
+                // on the queue untouched and resumes next start.
+                if (isBlocked()) break
                 runCatching { runJob(job) }
+                // Stopped or cancelled part-way (runCatching swallows the
+                // cancellation of a destroyed service): it stays queued and
+                // resumes next start.
+                if (!running.get() || !kotlinx.coroutines.currentCoroutineContext().isActive) break
+                queue.finished(job)
             }
         } finally {
             running.set(false)

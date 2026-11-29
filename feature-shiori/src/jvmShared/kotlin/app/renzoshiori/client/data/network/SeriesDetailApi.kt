@@ -245,7 +245,7 @@ data class SeriesExtendedDto(
 
 @Serializable
 data class ArchiveIntegrityResultDto(
-    /** ArchiveResult: 0 Fine, 1 NotAnArchive, 2 NoImages, 3 NotFound. */
+    /** ArchiveResult: 0 Fine, 1 NotAnArchive, 2 NoImages, 3 NotFound, 4 Unreadable (never deleted). */
     val result: Int = 0,
     val filename: String = "",
 )
