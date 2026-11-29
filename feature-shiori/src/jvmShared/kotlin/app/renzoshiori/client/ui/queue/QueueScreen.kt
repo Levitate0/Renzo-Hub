@@ -146,6 +146,9 @@ fun QueueScreen(
     var viewAllLibraries by remember { mutableStateOf(false) }
     var jobsOpen by remember { mutableStateOf(false) }
     var isLoading by remember { mutableStateOf(true) }
+    // The last refresh failed: said so, instead of showing an empty queue as
+    // if nothing were downloading (review finding 121).
+    var loadError by remember { mutableStateOf(false) }
     var refreshTick by remember { mutableStateOf(0) }
 
     var running by remember { mutableStateOf<List<DownloadInfoDto>>(emptyList()) }
@@ -170,7 +173,7 @@ fun QueueScreen(
             val failedList = api?.downloads(QueueStatus.FAILED, LIST_FETCH_LIMIT, keyword, effectiveViewAll)
             failed = failedList?.downloads.orEmpty()
             failedTotal = failedList?.totalCount ?: 0
-        }
+        }.onSuccess { loadError = false }.onFailure { loadError = true }
         isLoading = false
         delay(5000)
         refreshTick++
@@ -382,7 +385,9 @@ fun QueueScreen(
             }
             visibleItems.isEmpty() -> Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
                 Text(
-                    if (filterIndex == 0) {
+                    if (loadError) {
+                        "Couldn't reach the server. Trying again…"
+                    } else if (filterIndex == 0) {
                         "That's everything from the last 7 days."
                     } else {
                         "Nothing to show for \"${FILTER_LABELS[filterIndex]}\"."

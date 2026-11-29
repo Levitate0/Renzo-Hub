@@ -248,10 +248,20 @@ class OfflineStore(private val context: Context) : HubOfflineFiles {
 
     // ── manifest ─────────────────────────────────────────────────────────────
 
+    // The last manifest parsed, kept while the stored text is unchanged: every
+    // lookup decoded the whole JSON, which grows with each saved chapter
+    // (review finding 63). The manifest is immutable data, so sharing it is safe.
+    private var parsedRaw: String? = null
+    private var parsed: DownloadManifest? = null
+
     @Synchronized
     override fun getManifest(): DownloadManifest {
         prefs.getString(KEY_MANIFEST_V3, null)?.let { raw ->
-            runCatching { json.decodeFromString<DownloadManifest>(raw) }.getOrNull()?.let { return it }
+            if (raw == parsedRaw) parsed?.let { return it }
+            runCatching { json.decodeFromString<DownloadManifest>(raw) }.getOrNull()?.let {
+                parsedRaw = raw; parsed = it
+                return it
+            }
         }
         // First run on the Hub: adopt whatever the standalone Shiori client
         // left behind. The old blob is deliberately NOT deleted — it is the

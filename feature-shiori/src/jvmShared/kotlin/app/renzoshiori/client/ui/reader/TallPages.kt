@@ -84,7 +84,10 @@ object TallPageLoader {
     // concurrently, as it always did.
     private val decodeGate = kotlinx.coroutines.sync.Mutex()
 
-    private val client by lazy { okhttp3.OkHttpClient.Builder().build() }
+    // The app's authenticated client: a bare one with a hand-set token never
+    // renewed it, so tall pages went blank once it expired mid-read (review
+    // finding 64), and it sent the token to whatever URL it was given.
+    private val client get() = ShioriRuntime.app.network.httpClient
 
     suspend fun load(cacheKey: String, model: Any?, targetWidthPx: Int): PageSlices? = withContext(Dispatchers.IO) {
         synchronized(cache) { cache[cacheKey] }?.let { return@withContext it }
@@ -152,10 +155,7 @@ object TallPageLoader {
     }
 
     private fun fetch(url: String): ByteArray? = runCatching {
-        val token = ShioriRuntime.app.tokenStore.accessToken
-        val request = okhttp3.Request.Builder().url(url).apply {
-            if (token != null) header("Authorization", "Bearer $token")
-        }.build()
+        val request = okhttp3.Request.Builder().url(url).build()
         client.newCall(request).execute().use { response ->
             if (response.isSuccessful) response.body?.bytes() else null
         }

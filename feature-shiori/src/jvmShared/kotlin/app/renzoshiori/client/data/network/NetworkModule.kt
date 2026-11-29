@@ -317,6 +317,9 @@ class NetworkModule(private val tokenStore: TokenStore) {
     private val cookieJar = RefreshCookieJar(tokenStore)
     private val auth = AuthInterceptor(tokenStore)
 
+    /** The authenticated client (token, renewal, credential scoping) for callers outside Retrofit. */
+    val httpClient: OkHttpClient get() = okHttpClient
+
     private val okHttpClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
             .cookieJar(cookieJar)

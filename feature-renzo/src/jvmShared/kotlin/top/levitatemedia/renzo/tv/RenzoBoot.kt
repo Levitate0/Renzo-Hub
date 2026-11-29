@@ -209,6 +209,10 @@ private fun AppRoot(app: AppServices, onSwitchApp: (() -> Unit)?, onSessionLost:
     LaunchedEffect(Unit) {
         while (true) {
             try { app.updatesCount.value = app.repo.updates().size } catch (_: Exception) {}
+            // The signed-in user too: it was read once at boot, so a theme or
+            // profile change made elsewhere (or saved and re-read) looked
+            // reverted until a restart (review finding 69).
+            try { app.repo.me().user?.let { app.user.value = it } } catch (_: Exception) {}
             kotlinx.coroutines.delay(120_000)
         }
     }
