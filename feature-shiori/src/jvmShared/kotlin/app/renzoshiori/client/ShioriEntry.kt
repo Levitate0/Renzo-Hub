@@ -232,8 +232,19 @@ private fun SignedInNavHost(
     var section by androidx.compose.runtime.saveable.rememberSaveable {
         androidx.compose.runtime.mutableStateOf(Section.Library.name)
     }
+    // Scoped to this signed-in session, not the Activity: it outlived sign-out
+    // and the switch to the anime half, polling every 15 seconds and showing
+    // the next account the last one's library (review finding 62).
+    val vmOwner = androidx.compose.runtime.remember(user.id) {
+        object : androidx.lifecycle.ViewModelStoreOwner {
+            override val viewModelStore = androidx.lifecycle.ViewModelStore()
+        }
+    }
+    androidx.compose.runtime.DisposableEffect(vmOwner) { onDispose { vmOwner.viewModelStore.clear() } }
     val libraryVm: app.renzoshiori.client.ui.library.LibraryViewModel =
         androidx.lifecycle.viewmodel.compose.viewModel(
+            viewModelStoreOwner = vmOwner,
+            key = user.id,
             factory = app.renzoshiori.client.ui.library.LibraryViewModel.factory(),
         )
 
@@ -269,6 +280,8 @@ private fun SignedInNavHost(
     val chromeless = route == null ||
         route.startsWith("reader/") ||
         route.startsWith("preview/")
+    // No library poll while reading.
+    libraryVm.pollPaused = route?.startsWith("reader/") == true
 
     // Live downloads for the command bar's panel. Held here, above the routes,
     // so the connection survives a trip into the chromeless reader.

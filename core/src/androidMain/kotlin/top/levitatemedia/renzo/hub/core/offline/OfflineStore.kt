@@ -246,6 +246,41 @@ class OfflineStore(private val context: Context) : HubOfflineFiles {
 
     override fun kvSet(key: String, value: String) = prefs.edit().putString("kv_$key", value).apply()
 
+    /**
+     * Forgets complete downloads whose files are gone, so they can be saved
+     * again. Auto Backup restores this manifest (it is in prefs) but never the
+     * files (backup_rules.xml), so a restored install listed downloads it did
+     * not have and would not fetch them again (review finding 65). Does
+     * nothing while the storage itself is out of reach (an SD card removed),
+     * so that does not forget everything. Checks one file per item: a restore
+     * loses them all.
+     */
+    fun pruneLost() {
+        val tree = treeUri()
+        val granted = tree != null && context.contentResolver.persistedUriPermissions
+            .any { it.uri == tree && it.isReadPermission }
+        val reachable = when {
+            // No grant (a restore onto a new install): nothing there is readable by us.
+            tree != null -> !granted || runCatching { DocumentFile.fromTreeUri(context, tree)?.exists() == true }.getOrDefault(false)
+            else -> android.os.Build.VERSION.SDK_INT < 30 || externalRoot != null
+        }
+        if (!reachable) return
+        fun present(relPath: String): Boolean =
+            if (tree == null) fileFor(relPath).exists()
+            else granted && rememberedDoc(relPath)?.let { u ->
+                runCatching { DocumentFile.fromSingleUri(context, u)?.exists() == true }.getOrDefault(false)
+            } == true
+        val lost = getManifest().items.filterValues { item ->
+            item.complete && item.assets.firstOrNull { it.role != AssetRole.COVER }?.let { !present(it.relPath) } == true
+        }.keys
+        if (lost.isEmpty()) return
+        updateManifest { m ->
+            val items = m.items - lost
+            val used = items.values.map { DownloadManifest.parentKey(it.target, it.parentId) }.toSet()
+            m.copy(items = items, parents = m.parents.filterKeys { it in used })
+        }
+    }
+
     // ── manifest ─────────────────────────────────────────────────────────────
 
     // The last manifest parsed, kept while the stored text is unchanged: every

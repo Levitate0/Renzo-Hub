@@ -16,6 +16,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Devices
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Mail
@@ -135,6 +136,7 @@ fun AccountScreen(
     val sections = listOfNotNull(
         SettingsNavSection("account", "Account", Icons.Filled.Person),
         // Web: MonitorSmartphone — the remembered sign-ins on this account.
+        SettingsNavSection("content", "Content Preferences", Icons.Filled.AutoAwesome),
         SettingsNavSection("devices", "Devices", Icons.Filled.Devices),
         if (canOwner) SettingsNavSection("site-logins", "Site Logins", Icons.Filled.VpnKey) else null,
         SettingsNavSection("scrobbler", "Scrobbler", Icons.Filled.Sensors),
@@ -480,6 +482,15 @@ fun AccountScreen(
                             onClick = onLogout,
                         )
                     }
+                }
+
+                // ── Content Preferences — this user's own languages and 18+ ──
+                "content" -> SettingsCard(
+                    title = "Content Preferences",
+                    description = "Your languages and content filters. They apply to you only; " +
+                        "anything you leave alone follows the server's defaults.",
+                ) {
+                    AccountContentPreferences(snackbar)
                 }
 
                 // ── Devices — the remembered sign-ins on this account ──

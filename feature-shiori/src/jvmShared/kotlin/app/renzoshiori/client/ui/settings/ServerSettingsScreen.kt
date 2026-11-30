@@ -25,7 +25,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.FolderOpen
@@ -93,9 +92,6 @@ fun ServerSettingsScreen(onBack: () -> Unit) {
     val snackbar = remember { SnackbarHostState() }
 
     var settings by remember { mutableStateOf<ServerSettingsDto?>(null) }
-    // Per-user, and loaded separately from the server-wide blob above.
-    var contentPrefs by remember { mutableStateOf<ContentPreferencesDto?>(null) }
-    var languages by remember { mutableStateOf<List<String>>(emptyList()) }
     var loadError by remember { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
     var activeSection by remember { mutableStateOf("security") }
@@ -105,13 +101,10 @@ fun ServerSettingsScreen(onBack: () -> Unit) {
         runCatching { api?.settings() }
             .onSuccess { settings = it }
             .onFailure { loadError = it.apiMessage("Failed to load settings") }
-        languages = runCatching { api?.languages() }.getOrNull() ?: emptyList()
-        contentPrefs = runCatching { api?.contentPreferences() }.getOrNull()
     }
 
     val sections = listOf(
         SettingsNavSection("security", "Security", Icons.Filled.Security),
-        SettingsNavSection("content-preferences", "Content Preferences", Icons.Filled.AutoAwesome),
         SettingsNavSection("mihon-repositories", "Mihon Repositories", Icons.Filled.Power),
         SettingsNavSection("download-settings", "Download Settings", Icons.Filled.CloudDownload),
         SettingsNavSection("schedule-tasks", "Schedule Tasks", Icons.Filled.Schedule),
@@ -121,7 +114,6 @@ fun ServerSettingsScreen(onBack: () -> Unit) {
     )
     val descriptions = mapOf(
         "security" to "Configure authentication and security settings.",
-        "content-preferences" to "Configure your languages and content filters.",
         "mihon-repositories" to "Configure external repositories for additional sources.",
         "download-settings" to "Configure download behavior and limits.",
         "schedule-tasks" to "Configure automatic update schedules and timings.",
@@ -187,11 +179,6 @@ fun ServerSettingsScreen(onBack: () -> Unit) {
                                 scope.launch {
                                     runCatching {
                                         val api = app.network.currentServiceOf<ServerSettingsApi>()
-                                        // The user's own preferences first: a
-                                        // failure saving the server-wide blob
-                                        // must not leave them believing their
-                                        // personal choices were stored.
-                                        contentPrefs?.let { api?.updateContentPreferences(it) }
                                         api?.updateSettings(current)
                                     }
                                         .onSuccess { response ->
@@ -243,14 +230,8 @@ fun ServerSettingsScreen(onBack: () -> Unit) {
                         val title = sections.firstOrNull { it.id == activeSection }?.title ?: ""
                         SettingsCard(title = title, description = descriptions[activeSection]) {
                             val update: (ServerSettingsDto) -> Unit = { settings = it }
-                            val updatePrefs: (ContentPreferencesDto) -> Unit = { contentPrefs = it }
                             when (activeSection) {
                                 "security" -> SecuritySection(current, update, snackbar)
-                                // Per-user, so it edits its own object and is
-                                // simply absent until that object has loaded.
-                                "content-preferences" -> contentPrefs?.let {
-                                    ContentPreferencesSection(it, updatePrefs, languages)
-                                }
                                 "mihon-repositories" -> MihonRepositoriesSection(current, update)
                                 "download-settings" -> DownloadSettingsSection(current, update)
                                 "schedule-tasks" -> ScheduleTasksSection(current, update)
@@ -501,10 +482,11 @@ private fun ColumnScope.SecuritySection(
  * person's language order or 18+ choice must not change what anyone else sees.
  * So this section edits [ContentPreferencesDto] and saves through its own
  * endpoint; the server-wide blob keeps only the defaults new accounts inherit.
+ * Shown on the Account screen (AccountContentPreferences), like the web.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ColumnScope.ContentPreferencesSection(
+internal fun ColumnScope.ContentPreferencesSection(
     s: ContentPreferencesDto,
     update: (ContentPreferencesDto) -> Unit,
     availableLanguages: List<String>,

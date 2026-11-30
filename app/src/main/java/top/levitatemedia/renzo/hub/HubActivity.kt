@@ -72,8 +72,14 @@ class HubActivity : ComponentActivity() {
         // start again with the app; nothing else restarted them (review
         // finding 15). From the Activity: a foreground service may not be
         // started from a background process start on Android 12+.
-        if (!top.levitatemedia.renzo.hub.core.offline.DownloadQueue().isEmpty())
-            runCatching { top.levitatemedia.renzo.hub.core.offline.HubDownloads.start() }
+        // First, off the main thread: a restored install lists downloads whose
+        // files never came back; forget those so they can be saved again
+        // (finding 65). Before the queue starts, as the manifest has no lock.
+        Thread {
+            runCatching { top.levitatemedia.renzo.hub.core.offline.OfflineStore(applicationContext).pruneLost() }
+            if (!top.levitatemedia.renzo.hub.core.offline.DownloadQueue().isEmpty())
+                runCatching { top.levitatemedia.renzo.hub.core.offline.HubDownloads.start() }
+        }.start()
 
         setContent {
             // The picker is shown every time the app comes to the foreground,

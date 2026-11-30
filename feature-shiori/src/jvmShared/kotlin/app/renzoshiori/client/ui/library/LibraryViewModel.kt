@@ -66,6 +66,9 @@ class LibraryViewModel : ViewModel() {
 
     private fun extras(): LibraryExtrasApi? = app.network.currentServiceOf<LibraryExtrasApi>()
 
+    /** Set while the reader is open: the library is not on screen then. */
+    @Volatile var pollPaused = false
+
     init {
         refresh()
         loadSideData()
@@ -75,7 +78,7 @@ class LibraryViewModel : ViewModel() {
         viewModelScope.launch {
             while (true) {
                 kotlinx.coroutines.delay(15_000)
-                if (_state.value.offlineMode || _state.value.loading) continue
+                if (pollPaused || _state.value.offlineMode || _state.value.loading) continue
                 val api = extras() ?: continue
                 runCatching { api.library(_state.value.viewAllLibraries) }
                     .onSuccess { rows ->
