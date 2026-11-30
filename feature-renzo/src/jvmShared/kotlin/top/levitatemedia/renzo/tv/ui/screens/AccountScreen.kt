@@ -38,7 +38,6 @@ import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MilitaryTech
 import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.Power
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.UnfoldMore
 import androidx.compose.material.icons.outlined.Upload
@@ -79,7 +78,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import top.levitatemedia.renzo.tv.AppServices
 import top.levitatemedia.renzo.tv.api.ApiError
-import top.levitatemedia.renzo.tv.api.ApiKeyInfo
 import top.levitatemedia.renzo.tv.api.FolderInfo
 import top.levitatemedia.renzo.tv.api.HealthResponse
 import top.levitatemedia.renzo.tv.api.PublicUser
@@ -121,7 +119,6 @@ private val SECTIONS = listOf(
     SectionDef("account", "Account", Icons.Outlined.Person),
     SectionDef("credentials", "Required credentials", Icons.Outlined.Key),
     SectionDef("defaults", "Library", Icons.Outlined.Folder),
-    SectionDef("apikey", "API key", Icons.Outlined.Power),
 )
 
 /**
@@ -163,7 +160,6 @@ fun AccountScreen(
                 when (current) {
                     "credentials" -> CredentialsPane(app)
                     "defaults" -> DefaultsPane(app)
-                    "apikey" -> ApiKeyPane(app)
                     "notifications" -> NotificationsPane()
                     else -> AccountPane(app, onLogout, onChangeServer)
                 }
@@ -1030,161 +1026,6 @@ private fun DefaultsPane(app: AppServices) {
                 }
             }
         }
-    }
-}
-
-// --- API key pane (apikey-pane.tsx) ------------------------------------------
-
-@Composable
-private fun ApiKeyPane(app: AppServices) {
-    val scope = rememberCoroutineScope()
-    var info by remember { mutableStateOf<ApiKeyInfo?>(null) }
-    var loading by remember { mutableStateOf(true) }
-    var show by remember { mutableStateOf(false) }
-    var confirmRotate by remember { mutableStateOf(false) }
-    var msg by remember { mutableStateOf<String?>(null) }
-
-    LaunchedEffect(Unit) {
-        try { info = app.repo.apiKey() } catch (e: Exception) { msg = e.message }
-        loading = false
-    }
-
-    val apiKey = info?.apiKey ?: ""
-    val manifest = info?.manifestUrl ?: ""
-
-    fun copyText(text: String, ok: String) {
-        if (text.isEmpty()) { msg = "Nothing to copy"; return }
-        // Marked sensitive: Android 13+ then keeps it out of the clipboard
-        // preview and keyboard suggestions. The key IS the account to Jellyfin.
-        HubPlatform.copySensitive(text)
-        msg = ok
-    }
-    fun rotate() {
-        scope.launch {
-            try {
-                val r = app.repo.rotateApiKey()
-                info = info?.copy(apiKey = r.apiKey) ?: r
-                msg = "New API key generated — update it in Jellyfin"
-            } catch (e: Exception) { msg = e.message }
-        }
-    }
-
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        PaneSection(
-            title = "API key",
-            sub = buildAnnotatedString {
-                append("Watch your Renzo library inside Jellyfin. Your ")
-                b("personal API key")
-                append(" links the Renzo plugin to ")
-                i("your")
-                append(" account — playback streams through your own Real-Debrid and your own library, never anyone else's.")
-            },
-        ) {
-            Field(
-                "Your API key",
-                hint = {
-                    Hint(
-                        buildAnnotatedString {
-                            append("Keep this secret — anyone with it can stream through your Real-Debrid. ")
-                            u("Regenerate")
-                            append(" if it leaks (updates needed anywhere you used it). Changing your password doesn't change it; resetting a forgotten password does.")
-                        },
-                        onClick = { confirmRotate = true },
-                    )
-                },
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    WebInput(
-                        apiKey, {}, if (loading) "Loading…" else "",
-                        Modifier.weight(1f),
-                        masked = !show, readOnly = true, mono = true,
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    WebButton(if (show) "Hide" else "Show", variant = BtnVariant.Outline) { show = !show }
-                    Spacer(Modifier.width(8.dp))
-                    WebButton("Copy") { copyText(apiKey, "API key copied") }
-                }
-            }
-
-            if (confirmRotate) {
-                // window.confirm translation — inline confirm block.
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(RenzoColors.Background.copy(alpha = 0.4f), RoundedCornerShape(8.dp))
-                        .border(1.dp, RenzoColors.Border, RoundedCornerShape(8.dp))
-                        .padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(
-                        "Regenerate your API key? Anything using the old key (e.g. Jellyfin) will stop working until you paste the new one.",
-                        color = RenzoColors.Foreground,
-                        fontSize = 14.sp,
-                        lineHeight = 20.sp,
-                    )
-                    Row {
-                        WebButton("Regenerate") { confirmRotate = false; rotate() }
-                        Spacer(Modifier.width(8.dp))
-                        WebButton("Cancel", variant = BtnVariant.Outline) { confirmRotate = false }
-                    }
-                }
-            }
-
-            Field("Plugin repository URL") {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    WebInput(manifest, {}, "", Modifier.weight(1f), readOnly = true, mono = true)
-                    Spacer(Modifier.width(8.dp))
-                    WebButton("Copy") { copyText(manifest, "Repository URL copied") }
-                }
-            }
-
-            Details("How to install", initiallyOpen = true) {
-                Column(
-                    Modifier.padding(top = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    InstallStep(1, buildAnnotatedString {
-                        append("In Jellyfin: ")
-                        b("Dashboard → Plugins → Repositories → ＋")
-                        append(", paste the repository URL above, save.")
-                    })
-                    InstallStep(2, buildAnnotatedString {
-                        b("Catalog")
-                        append(" → install ")
-                        b("Renzo")
-                        append(" → restart Jellyfin.")
-                    })
-                    InstallStep(3, buildAnnotatedString {
-                        b("Dashboard → Plugins → Renzo")
-                        append(" → set the Renzo server URL and paste ")
-                        b("your API key")
-                        append(" from above.")
-                    })
-                    InstallStep(4, buildAnnotatedString {
-                        append("Open the ")
-                        b("Renzo")
-                        append(" channel (Trending · This Season · Recommended); titles you browse become searchable in Jellyfin.")
-                    })
-                    Text(
-                        "Note: Jellyfin 10.11 has no live channel search, so Renzo titles show up in Jellyfin's global search after the channel has been browsed or refreshed — not typed live against Renzo.",
-                        color = RenzoColors.MutedForeground,
-                        fontSize = 12.sp,
-                        lineHeight = 19.sp,
-                        modifier = Modifier.padding(top = 2.dp),
-                    )
-                }
-            }
-        }
-        StatusText(msg)
-    }
-}
-
-@Composable
-private fun InstallStep(n: Int, text: AnnotatedString) {
-    Row {
-        Text("$n. ", color = RenzoColors.MutedForeground, fontSize = 12.sp, lineHeight = 19.sp)
-        Text(text, color = RenzoColors.MutedForeground, fontSize = 12.sp, lineHeight = 19.sp)
     }
 }
 

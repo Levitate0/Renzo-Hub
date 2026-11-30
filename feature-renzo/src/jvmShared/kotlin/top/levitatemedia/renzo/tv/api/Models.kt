@@ -344,14 +344,6 @@ data class HealthResponse(
 )
 
 @Serializable
-data class ApiKeyInfo(
-    val apiKey: String,
-    val renzoUrl: String? = null,
-    /** GitHub-hosted Jellyfin plugin repository URL (web apikey pane). */
-    val manifestUrl: String? = null,
-)
-
-@Serializable
 data class GravatarResult(val avatarBase64: String, val avatarContentType: String)
 
 @Serializable

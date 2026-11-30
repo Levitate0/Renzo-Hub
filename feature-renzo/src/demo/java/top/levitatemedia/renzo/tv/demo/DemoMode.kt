@@ -27,7 +27,7 @@ import top.levitatemedia.renzo.tv.Tab
  *
  *   -e page   discover | category | library | library-folder | updates |
  *             history | downloads | search | title | player | account |
- *             credentials | defaults | apikey | users | settings |
+ *             credentials | defaults | users | settings |
  *             appearance | drawer | accountmenu
  *   -e tv     1        → force the TV layout: landscape, no system bars
  *   -e theme  <preset> → renzo | midnight | … (ui/theme/Presets.kt)
@@ -109,7 +109,7 @@ object DemoMode {
                 nav.push(Screen.Player(titleId, episode, ""))
             }
             "account" -> nav.push(Screen.Account(section))
-            "credentials", "defaults", "apikey" -> nav.push(Screen.Account(page))
+            "credentials", "defaults" -> nav.push(Screen.Account(page))
             "users" -> nav.push(Screen.Users)
             "settings" -> nav.push(Screen.ServerSettings)
             "appearance" -> nav.push(Screen.Appearance)

@@ -18,7 +18,7 @@ sealed class Screen {
         /** Display context for the overlay + auto-next. */
         val titleName: String,
     ) : Screen()
-    /** Settings hub; section: account | credentials | defaults | apikey. */
+    /** Settings hub; section: account | credentials | defaults. */
     data class Account(val section: String = "account") : Screen()
     data object Appearance : Screen()
     data object Users : Screen()

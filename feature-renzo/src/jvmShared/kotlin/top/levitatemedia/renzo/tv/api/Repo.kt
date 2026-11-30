@@ -271,8 +271,6 @@ class Repo(val client: ApiClient) {
         return client.post("/api/account/avatar/gravatar", body.toString())
     }
 
-    suspend fun apiKey(): ApiKeyInfo = client.get("/api/account/apikey")
-    suspend fun rotateApiKey(): ApiKeyInfo = client.post("/api/account/apikey/rotate")
 
     suspend fun setRealDebrid(token: String): PublicUser {
         val body = buildJsonObject { put("token", token) }
