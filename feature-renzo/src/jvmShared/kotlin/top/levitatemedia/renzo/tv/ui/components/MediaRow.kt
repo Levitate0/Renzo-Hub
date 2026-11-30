@@ -171,7 +171,6 @@ fun MediaGrid(
     empty: String = "Nothing here yet.",
     loading: Boolean = false,
 ) {
-    val gridMetrics = rememberCardMetrics()
     when {
         loading -> GridSkeleton(modifier = modifier.padding(top = 16.dp))
         items.isEmpty() -> EmptyState(empty, modifier)
@@ -210,7 +209,6 @@ fun MediaGrid(
                         item = item,
                         onClick = { onOpen(item) },
                         width = null,
-                        metrics = gridMetrics,
                         modifier = Modifier.onFocusChanged { if (it.hasFocus) focusedIndex = index },
                     )
                 }
@@ -295,7 +293,6 @@ fun MediaRow(
                 // fraction; on a bounded parent it uses the real space.
                 // The shared card size, as Shiori's Browse uses the Library's.
                 val cardWidth = top.levitatemedia.renzo.tv.ui.kit.currentCardSize().width
-                val rowMetrics = rememberCardMetrics()
                 val firstCard = remember { FocusRequester() }
                 val scroll = rememberScrollState()
                 var focusedCard by remember { mutableStateOf(-1) }
@@ -330,7 +327,6 @@ fun MediaRow(
                             item = item,
                             onClick = { onOpen(item) },
                             width = cardWidth,
-                            metrics = rowMetrics,
                             // fillMaxHeight + the Row's IntrinsicSize.Max makes
                             // every card as tall as the tallest one.
                             modifier = (if (i == 0) Modifier.focusRequester(firstCard) else Modifier)

@@ -15,8 +15,7 @@ class DownloadQueue {
     private val prefs = keyValuePrefs(PREFS_NAME)
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
-    @Synchronized
-    fun enqueue(job: DownloadJob) {
+    fun enqueue(job: DownloadJob) = synchronized(LOCK) {
         val all = peekAll().toMutableList()
         all.add(job)
         write(all)
@@ -29,25 +28,21 @@ class DownloadQueue {
      * already complete. take() used to remove it before anything ran, and an
      * interrupted season download was silently lost (review finding 15).
      */
-    @Synchronized
-    fun head(): DownloadJob? = peekAll().firstOrNull()
+    fun head(): DownloadJob? = synchronized(LOCK) { peekAll().firstOrNull() }
 
     /** Removes [job] (the head [head] returned) after it has run. */
-    @Synchronized
-    fun finished(job: DownloadJob) {
+    fun finished(job: DownloadJob) = synchronized(LOCK) {
         val all = peekAll().toMutableList()
         val i = all.indexOf(job)
         if (i >= 0) { all.removeAt(i); write(all) }
     }
 
-    @Synchronized
-    fun peekAll(): List<DownloadJob> {
+    fun peekAll(): List<DownloadJob> = synchronized(LOCK) {
         val raw = prefs.getString(KEY_JOBS, null) ?: return emptyList()
-        return runCatching { json.decodeFromString<List<DownloadJob>>(raw) }.getOrDefault(emptyList())
+        runCatching { json.decodeFromString<List<DownloadJob>>(raw) }.getOrDefault(emptyList())
     }
 
-    @Synchronized
-    fun clear() = prefs.remove(KEY_JOBS)
+    fun clear() = synchronized(LOCK) { prefs.remove(KEY_JOBS) }
 
     fun isEmpty(): Boolean = peekAll().isEmpty()
 
@@ -56,6 +51,13 @@ class DownloadQueue {
     }
 
     private companion object {
+        /**
+         * One lock for every instance: callers construct their own
+         * DownloadQueue (the Android enqueue path and the service each do), and
+         * a per-instance lock let an enqueue and a finished() interleave their
+         * read-modify-write and drop a job.
+         */
+        val LOCK = Any()
         const val PREFS_NAME = "renzo_offline"
         /**
          * A new key, not the old `download_jobs`. The payload shape changed and

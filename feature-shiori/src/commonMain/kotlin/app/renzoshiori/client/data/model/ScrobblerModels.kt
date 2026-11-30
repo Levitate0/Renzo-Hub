@@ -149,14 +149,3 @@ data class ConfirmMatchRequestDto(
     @EncodeDefault val externalSeriesId: String = "",
     val externalSeriesTitle: String? = null,
 )
-
-@Serializable
-data class ScrobblerSyncStatusDto(
-    val provider: Int = 0,
-    val lastSyncAt: String? = null,
-    val lastUploadAt: String? = null,
-    val lastDownloadAt: String? = null,
-    val seriesMatched: Int = 0,
-    val seriesUnmatched: Int = 0,
-    val seriesIgnored: Int = 0,
-)

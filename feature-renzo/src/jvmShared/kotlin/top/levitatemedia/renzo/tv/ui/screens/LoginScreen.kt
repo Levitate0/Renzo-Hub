@@ -128,8 +128,9 @@ fun LoginScreen(app: AppServices, onBackToPicker: (() -> Unit)? = null, onChange
         attempt++
     }
 
-    // Forgot password: username-gated; the response is ALWAYS generic (no
-    // account/email enumeration) — web login-gate forgot().
+    // Forgot password: username-gated; a 2xx is answered generically (no
+    // account/email enumeration), while a refusal or an unreachable server
+    // sent nothing and says so — web login-gate forgot().
     fun forgot() {
         if (busy) return
         if (username.trim().isEmpty()) {
@@ -137,11 +138,27 @@ fun LoginScreen(app: AppServices, onBackToPicker: (() -> Unit)? = null, onChange
             return
         }
         busy = true
+        error = null
+        notice = null
         scope.launch {
-            app.repo.forgot(username.trim())
-            error = null
-            notice = "If that account exists and has an email set, a reset link was sent."
-            busy = false
+            try {
+                app.repo.forgot(username.trim())
+                notice = "If that account exists and has an email set, a reset link was sent."
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: ApiError) {
+                error = if (e.status == 0) {
+                    "Couldn't reach the server — try again"
+                } else {
+                    // ApiClient falls back to "HTTP <code>" when the body had no `error`.
+                    e.message?.takeIf { it.isNotBlank() && it != "HTTP ${e.status}" }
+                        ?: "Couldn't request a reset link — try again later"
+                }
+            } catch (_: Exception) {
+                error = "Couldn't reach the server — try again"
+            } finally {
+                busy = false
+            }
         }
     }
 

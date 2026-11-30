@@ -162,44 +162,6 @@ fun PillButton(
     }
 }
 
-/**
- * shadcn `Button variant="outline" size="sm"` (web button.tsx: h-8 rounded-md
- * px-3 text-xs, border border-input bg-background). [height]/[horizontalPadding]
- * let the jobs-list rows apply their `h-7 px-2` override.
- */
-@Composable
-fun OutlineButton(
-    label: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    height: Dp = 32.dp,
-    horizontalPadding: Dp = 12.dp,
-) {
-    var focused by remember { mutableStateOf(false) }
-    Box(
-        modifier
-            .height(height)
-            .clip(RoundedCornerShape(6.dp))
-            .focusRing(focused, 6.dp)
-            .background(
-                if (focused) RenzoColors.Accent else RenzoColors.Background,
-                RoundedCornerShape(6.dp),
-            )
-            .border(1.dp, RenzoColors.Input, RoundedCornerShape(6.dp))
-            .tvClickable(onFocused = { focused = it }, onClick = { if (enabled) onClick() })
-            .padding(horizontal = horizontalPadding),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            label,
-            color = RenzoColors.Foreground.copy(alpha = if (enabled) 1f else 0.5f),
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Medium,
-        )
-    }
-}
-
 /** `search-head mb-1.5 flex items-center gap-3` (page.tsx BackHeading): the
  *  "‹ Back" pill (rounded-full border-border bg-card px-3 py-1.5 text-[13px]
  *  muted) and the 20sp/600 (text-xl) truncating heading. */
@@ -238,37 +200,6 @@ fun BackHeading(heading: String, onBack: () -> Unit, modifier: Modifier = Modifi
             maxLines = 1,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
         )
-    }
-}
-
-/** Section heading, 18sp semibold like the web's discover row headers. */
-@Composable
-fun SectionHeading(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text,
-        modifier = modifier.fillMaxWidth().padding(bottom = 12.dp),
-        color = RenzoColors.Foreground,
-        fontSize = 18.sp,
-        fontWeight = FontWeight.SemiBold,
-    )
-}
-
-/**
- * Web-mobile parity for poster grids (media-grid.tsx GRID_COLS): a HARD 2
- * columns under 420dp (`grid-cols-2`), auto-fill minmax(148px,1fr) from 420,
- * and minmax(158px,1fr) from the sm break (640). Adaptive alone collapsed to
- * ONE giant column on display-zoomed phones (reported).
- */
-@Composable
-fun posterGridCells(): androidx.compose.foundation.lazy.grid.GridCells {
-    val w = top.levitatemedia.renzo.tv.ui.theme.logicalScreenSize().first
-    return when {
-        w < 420 -> androidx.compose.foundation.lazy.grid.GridCells.Fixed(2)
-        // Above the phone tiers, size cells by the screen so a whole tile
-        // (poster + caption) fits — a fixed 158dp cell is TALLER than a TV's
-        // visible area and the tiles were being clipped.
-        w < 640 -> androidx.compose.foundation.lazy.grid.GridCells.Adaptive(148.dp)
-        else -> androidx.compose.foundation.lazy.grid.GridCells.Adaptive(responsiveCardWidth())
     }
 }
 
@@ -316,10 +247,6 @@ fun tileWidthFor(available: Dp): Dp {
     val floor = if (desktop) 64.dp else 108.dp
     return minOf(tier, byHeight).coerceAtLeast(floor)
 }
-
-/** Screen-only variant for callers with no measured box. */
-@Composable
-fun responsiveCardWidth(): Dp = tileWidthFor(Dp.Unspecified)
 
 
 /** Web grid gap (GRID_COLS): gap-3 (12dp) below the sm break, 18dp above. */

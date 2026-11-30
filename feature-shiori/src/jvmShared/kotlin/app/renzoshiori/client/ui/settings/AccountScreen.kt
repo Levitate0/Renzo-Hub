@@ -90,6 +90,8 @@ fun AccountScreen(
     // ── Email + password ────────────────────────────────────────────────
     var email by remember { mutableStateOf("") }
     var savingEmail by remember { mutableStateOf(false) }
+    // Reset links go to this address, so changing it needs the password (web emailNeedsPassword).
+    var emailPassword by remember { mutableStateOf("") }
     var currentPassword by remember { mutableStateOf("") }
     var newPassword by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
@@ -334,20 +336,37 @@ fun AccountScreen(
                                 keyboardType = KeyboardType.Email,
                             )
                         }
-                        // Web `disabled={!emailDirty || savingEmail}`: always visible.
+                        val emailDirty = email.trim() != (user?.email ?: "")
+                        val emailNeedsPassword = emailDirty && user?.hasPassword == true
+                        val emailPasswordField: @Composable () -> Unit = {
+                            RenzoTextField(
+                                value = emailPassword,
+                                onValueChange = { emailPassword = it },
+                                placeholder = "Current password",
+                                password = true,
+                            )
+                        }
+                        // Web `disabled={!emailDirty || savingEmail || (emailNeedsPassword && !emailPassword)}`: always visible.
                         val emailSaveButton: @Composable () -> Unit = {
                             RenzoButton(
                                 text = if (savingEmail) "Saving…" else "Save",
                                 busy = savingEmail,
-                                enabled = email.trim() != (user?.email ?: ""),
+                                enabled = emailDirty && !(emailNeedsPassword && emailPassword.isEmpty()),
                                 onClick = {
                                     savingEmail = true
                                     scope.launch {
                                         runCatching {
-                                            app.network.currentServiceOf<AccountApi>()
-                                                ?.updateMe(UpdateUserDto(email = email.trim()))
+                                            app.network.currentServiceOf<AccountApi>()?.updateMe(
+                                                UpdateUserDto(
+                                                    email = email.trim(),
+                                                    currentPassword = emailPassword.takeIf { emailNeedsPassword },
+                                                ),
+                                            )
                                         }
-                                            .onSuccess { snackbar.showSnackbar("Email updated") }
+                                            .onSuccess {
+                                                emailPassword = ""
+                                                snackbar.showSnackbar("Email updated")
+                                            }
                                             .onFailure {
                                                 snackbar.showSnackbar(it.apiMessage("Failed to update email"))
                                             }
@@ -361,11 +380,19 @@ fun AccountScreen(
                         if (!LocalIsTv.current && screenWidthDp() >= 640.dp) {
                             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                                 Box(modifier = Modifier.weight(1f)) { emailField() }
+                                if (emailNeedsPassword) {
+                                    Spacer(Modifier.width(8.dp))
+                                    Box(modifier = Modifier.width(192.dp)) { emailPasswordField() } // sm:w-48
+                                }
                                 Spacer(Modifier.width(8.dp))
                                 emailSaveButton()
                             }
                         } else {
                             emailField()
+                            if (emailNeedsPassword) {
+                                Spacer(Modifier.height(8.dp))
+                                emailPasswordField()
+                            }
                             Spacer(Modifier.height(8.dp))
                             emailSaveButton()
                         }

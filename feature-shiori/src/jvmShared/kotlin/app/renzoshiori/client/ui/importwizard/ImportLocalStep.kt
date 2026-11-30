@@ -100,8 +100,13 @@ fun ImportLocalStep(
     var failedIndex by remember { mutableIntStateOf(-1) }
     val serverCompleted = remember { mutableStateListOf<Int>() }
     val polled = remember { mutableStateMapOf<Int, WizardProgressStateDto>() }
+    // The step to restart after a failure (-1: the server status check itself), or null.
+    var retryIndex by remember { mutableStateOf<Int?>(null) }
+    // Bumped by Retry; [restartAt] is the step it restarts, null to re-run the status check.
+    var startAttempt by remember { mutableIntStateOf(0) }
+    var restartAt by remember { mutableStateOf<Int?>(null) }
 
-    LaunchedEffect(api) {
+    LaunchedEffect(api, startAttempt) {
         val service = api ?: run {
             setError("Could not reach the server to check import status. Close the wizard and try again.")
             return@LaunchedEffect
@@ -150,6 +155,7 @@ fun ImportLocalStep(
 
             setError("Failed to start ${ACTION_LABELS[index]} process")
             currentActionIndex = -1
+            retryIndex = index
             return false
         }
 
@@ -167,28 +173,37 @@ fun ImportLocalStep(
             }
         }
 
-        val initial = fetchStatusWithRetry()
-        if (initial == null) {
-            setError("Could not reach the server to check import status. Close the wizard and try again.")
-            return@LaunchedEffect
-        }
-        absorbProgress(initial)
-
-        // A live pipeline (from this or any other session) takes priority: sync
-        // to it rather than starting anything new.
-        val inFlight = (0..2).firstOrNull { WizardJobStatus.isInFlight(initial.valueFor(it)) }
         var index: Int
-        if (inFlight != null) {
-            for (earlier in 0 until inFlight) {
-                if (WizardJobStatus.isCompleted(initial.valueFor(earlier))) serverCompleted.add(earlier)
-            }
-            index = inFlight
-            currentActionIndex = inFlight
+        val restart = restartAt
+        if (restart != null) {
+            // Retry after a failed step: start that step again.
+            restartAt = null
+            index = restart
+            if (!startAction(index)) return@LaunchedEffect
         } else {
-            // Import wizard: ignore stale "Completed" statuses left over from a
-            // previous import run and kick off a fresh scan from the beginning.
-            index = 0
-            if (!startAction(0)) return@LaunchedEffect
+            val initial = fetchStatusWithRetry()
+            if (initial == null) {
+                setError("Could not reach the server to check import status.")
+                retryIndex = -1
+                return@LaunchedEffect
+            }
+            absorbProgress(initial)
+
+            // A live pipeline (from this or any other session) takes priority: sync
+            // to it rather than starting anything new.
+            val inFlight = (0..2).firstOrNull { WizardJobStatus.isInFlight(initial.valueFor(it)) }
+            if (inFlight != null) {
+                for (earlier in 0 until inFlight) {
+                    if (WizardJobStatus.isCompleted(initial.valueFor(earlier))) serverCompleted.add(earlier)
+                }
+                index = inFlight
+                currentActionIndex = inFlight
+            } else {
+                // Import wizard: ignore stale "Completed" statuses left over from a
+                // previous import run and kick off a fresh scan from the beginning.
+                index = 0
+                if (!startAction(0)) return@LaunchedEffect
+            }
         }
 
         while (true) {
@@ -197,6 +212,7 @@ fun ImportLocalStep(
                 failedIndex = index
                 setError("Action failed: Job failed")
                 currentActionIndex = -1
+                retryIndex = index
                 return@LaunchedEffect
             }
             if (!serverCompleted.contains(index)) serverCompleted.add(index)
@@ -246,6 +262,25 @@ fun ImportLocalStep(
                 WizardDoneBanner(
                     "Series process completed successfully",
                     modifier = Modifier.padding(top = 12.dp),
+                )
+            }
+
+            val retryAt = retryIndex
+            if (retryAt != null && currentActionIndex < 0) {
+                app.renzoshiori.client.ui.settings.RenzoButton(
+                    text = "Retry",
+                    variant = "outline",
+                    small = true,
+                    modifier = Modifier.padding(top = 12.dp),
+                    onClick = {
+                        retryIndex = null
+                        setError(null)
+                        if (retryAt >= 0) {
+                            if (failedIndex == retryAt) failedIndex = -1
+                            restartAt = retryAt
+                        }
+                        startAttempt++
+                    },
                 )
             }
         }

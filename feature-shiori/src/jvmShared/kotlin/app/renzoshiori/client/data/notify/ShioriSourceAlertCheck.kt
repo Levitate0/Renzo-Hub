@@ -20,7 +20,10 @@ object ShioriSourceAlertCheck {
     suspend fun run(app: ShioriApp): List<SourceHealthDto> {
         if (!ReleaseAlerts.anyOn(HubTarget.Shiori)) return emptyList()
         val store = app.tokenStore
-        if (store.serverUrl == null || (store.accessToken == null && store.refreshCookie == null)) return emptyList()
+        // No token with sign-in off: the picked profile is the credential (see ShioriReleaseCheck).
+        if (store.serverUrl == null ||
+            (store.accessToken == null && store.refreshCookie == null && store.lastUsername.isNullOrBlank())
+        ) return emptyList()
         val api = app.network.currentServiceOf<SourcesApi>() ?: return emptyList()
         return try {
             api.sourceHealthAlerts()

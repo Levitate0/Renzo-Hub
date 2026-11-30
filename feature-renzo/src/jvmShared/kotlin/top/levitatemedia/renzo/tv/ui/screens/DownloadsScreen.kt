@@ -95,6 +95,7 @@ fun DownloadsScreen(app: AppServices, @Suppress("UNUSED_PARAMETER") onOpen: (Car
             try {
                 jobs = app.repo.jobs()
                 app.activeJobs.value = jobs?.count { it.active } ?: 0
+                jobs?.let { app.jobs.value = it }
                 error = null
             } catch (e: CancellationException) {
                 throw e

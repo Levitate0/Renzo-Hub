@@ -125,7 +125,7 @@ private suspend fun probeSession(app: AppServices): Boot {
 
     fun offline(): Boot {
         // No prior session: nothing to fall back to, let them fix the address.
-        if (app.prefs.sessionCookie == null) return Boot.NeedServer
+        if (app.prefs.sessionCookie == null && !app.prefs.authDisabled) return Boot.NeedServer
         app.user.value = PublicUser(
             id = "",
             username = app.prefs.lastUsername ?: "you",
@@ -136,6 +136,7 @@ private suspend fun probeSession(app: AppServices): Boot {
 
     return try {
         val me = app.repo.me()
+        app.prefs.authDisabled = me.authDisabled == true
         if (me.user != null) {
             app.user.value = me.user
             app.prefs.ccLang = me.user.ccLang
@@ -148,6 +149,7 @@ private suspend fun probeSession(app: AppServices): Boot {
     } catch (e: ApiError) {
         if (e.status == 401) {
             app.prefs.clearSession()
+            app.prefs.authDisabled = false
             Boot.NeedLogin
         } else {
             offline()
@@ -200,9 +202,20 @@ private fun AppRoot(app: AppServices, onSwitchApp: (() -> Unit)?, onSessionLost:
     RenzoBackHandler(enabled = nav.stack.size > 1) { nav.back() }
 
     // Tab badges, web-parity cadences: jobs every 4s, updates every 120s.
+    // One jobs poll for the whole app (the web shares one ["jobs"] query); the
+    // Downloads tab runs its own, with autodl and instant refetch, so this one
+    // stands down while that tab is showing.
     LaunchedEffect(Unit) {
         while (true) {
-            try { app.activeJobs.value = app.repo.jobs().count { it.active } } catch (_: Exception) {}
+            if (!(nav.stack.last() is Screen.Tabs && nav.tab.value == Tab.Downloads)) {
+                try {
+                    val j = app.repo.jobs()
+                    app.jobs.value = j
+                    app.activeJobs.value = j.count { it.active }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (_: Exception) {}
+            }
             kotlinx.coroutines.delay(4000)
         }
     }

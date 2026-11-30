@@ -28,6 +28,8 @@ data class UpdateUserDto(
     val removeAvatar: Boolean? = null,
     /** "" clears the address. */
     val email: String? = null,
+    /** Required by the server to change your own email when the account has a password. */
+    val currentPassword: String? = null,
     /** A JSON *string* — the whole per-user preferences blob. */
     val preferences: String? = null,
     /** Honoured only on PUT /api/users/{id} (admin route), never on /auth/me. */

@@ -214,6 +214,9 @@ fun EndOfChapter(
     appendError: String? = null,
     appending: Boolean = false,
     onRetryAppend: () -> Unit = {},
+    /** Name of the paid chapter infinite scroll stopped at; Open shows its buy screen. */
+    appendLockedName: String? = null,
+    onOpenLocked: () -> Unit = {},
 ) {
     ChapterBreak(
         finishedLabel = chapterLabel,
@@ -254,6 +257,44 @@ fun EndOfChapter(
                     )
                     Spacer(Modifier.width(8.dp))
                     Text("Loading the next chapter…", fontSize = 12.sp, color = ReaderPalette.Text40)
+                }
+
+                // Web: the "{name} is a paid chapter" pill (Lock, violet border,
+                // Open) — here in the end block, where the append failure shows.
+                appendLockedName != null -> Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .padding(top = 16.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .border(1.dp, Color(0x4DA78BFA), RoundedCornerShape(999.dp)) // violet-400/30
+                        .background(Color(0xCC000000)) // black/80
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                ) {
+                    Icon(
+                        Icons.Filled.Lock,
+                        contentDescription = null,
+                        tint = ReaderPalette.Violet400,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        "$appendLockedName is a paid chapter",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = Color.White.copy(alpha = 0.9f),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        "Open",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(Color.White.copy(alpha = 0.1f))
+                            .clickable(onClick = onOpenLocked)
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                    )
                 }
 
                 appendError != null -> Column(

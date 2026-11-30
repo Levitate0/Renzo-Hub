@@ -67,7 +67,11 @@ object ShioriReleaseCheck {
         val store = app.tokenStore
         val server = store.serverUrl ?: return emptyList()
         // Signed out: nothing to ask with. The baseline waits for a sign-in.
-        if (store.accessToken == null && store.refreshCookie == null) return emptyList()
+        // With sign-in off there is no token; the picked profile (sent as
+        // X-Renzo-User by the client) is the credential instead.
+        if (store.accessToken == null && store.refreshCookie == null && store.lastUsername.isNullOrBlank()) {
+            return emptyList()
+        }
         val api = app.network.currentServiceOf<ReleasesApi>() ?: return emptyList()
 
         val primed = ReleaseAlerts.primed(target)

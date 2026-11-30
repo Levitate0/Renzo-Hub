@@ -187,6 +187,7 @@ fun ReaderScreen(
     var chaptersOpen by remember { mutableStateOf(false) }
     // Page the bottom scrubber asked for; the active renderer scrolls to it and clears it.
     var seekTarget by remember { mutableStateOf<Int?>(null) }
+    var seekChapter by remember { mutableStateOf<Double?>(null) }
     // Live thumb position while dragging, so the scrubber doesn't snap back to
     // the tracked page between frames.
     var scrubbing by remember { mutableStateOf<Float?>(null) }
@@ -451,6 +452,9 @@ fun ReaderScreen(
                         },
                         onNearStart = vm::maybePrependPrev,
                         onRetryAppend = vm::retryAppend,
+                        onOpenLocked = { number, name -> vm.openChapter(number, name) },
+                        seekChapter = seekChapter,
+                        onSeekChapterHandled = { seekChapter = null },
                         onToggleChrome = { chromeVisible = !chromeVisible },
                         onNextChapter = { vm.goToChapter(1) },
                         onPrevChapter = { vm.goToChapter(-1) },
@@ -689,7 +693,13 @@ fun ReaderScreen(
             onDismiss = { chaptersOpen = false },
             onPick = { number ->
                 chaptersOpen = false
-                vm.jumpToChapter(number)
+                // Continuous: a chapter already in the strip is scrolled to;
+                // anything else (re)opens (web onPickLibrary).
+                if (mode.continuous && state.segments.any { it.chapterNumber == number }) {
+                    seekChapter = number
+                } else {
+                    vm.jumpToChapter(number)
+                }
             },
         )
     }
@@ -893,6 +903,10 @@ private fun ContinuousReader(
     lookaheadScreens: () -> Float,
     onNearStart: () -> Unit,
     onRetryAppend: () -> Unit,
+    onOpenLocked: (Double, String) -> Unit,
+    /** A chapter already in the strip to scroll to (chapter-list pick). */
+    seekChapter: Double?,
+    onSeekChapterHandled: () -> Unit,
     onToggleChrome: () -> Unit,
     onNextChapter: () -> Unit,
     onPrevChapter: () -> Unit,
@@ -950,6 +964,14 @@ private fun ContinuousReader(
             resumed = true
             if (state.resumePage > 0) listState.scrollToItem(state.resumePage)
         }
+    }
+
+    // Chapter-list pick of a chapter already loaded: scroll to its first page.
+    LaunchedEffect(seekChapter) {
+        val number = seekChapter ?: return@LaunchedEffect
+        val k = segments.indexOfFirst { it.chapterNumber == number }
+        segStart[k]?.let { listState.scrollToItem(it) }
+        onSeekChapterHandled()
     }
 
     // Scrubber seek — relative to the segment currently on screen.
@@ -1358,6 +1380,8 @@ private fun ContinuousReader(
                             appendError = state.appendError,
                             appending = state.appending,
                             onRetryAppend = onRetryAppend,
+                            appendLockedName = state.appendLocked?.second,
+                            onOpenLocked = { state.appendLocked?.let { (n, name) -> onOpenLocked(n, name) } },
                             modifier = Modifier.fillMaxWidth().heightIn(min = screenHeight),
                         )
                     }

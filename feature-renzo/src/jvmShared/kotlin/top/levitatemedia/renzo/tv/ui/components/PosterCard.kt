@@ -39,29 +39,6 @@ import top.levitatemedia.renzo.tv.api.CardItem
 import top.levitatemedia.renzo.tv.ui.theme.RenzoColors
 
 /**
- * Per-row / per-grid caption metrics. Cards report what they need (wrapped
- * title, meta line, up-next line) and every card then reserves the MAXIMUM —
- * so one wrapping title makes the whole row match that taller card instead of
- * leaving ragged edges.
- */
-class CardMetrics {
-    var titleLines by mutableStateOf(1)
-        private set
-    var anyMeta by mutableStateOf(false)
-        private set
-    var anyUpNext by mutableStateOf(false)
-        private set
-
-    fun reportTitleLines(n: Int) { if (n > titleLines) titleLines = n }
-    fun reportMeta() { if (!anyMeta) anyMeta = true }
-    fun reportUpNext() { if (!anyUpNext) anyUpNext = true }
-}
-
-/** One metrics holder per row/grid; cards in it size together. */
-@Composable
-fun rememberCardMetrics(): CardMetrics = remember { CardMetrics() }
-
-/**
  * PosterCard — Shiori's library SeriesCard (feature-shiori ui/library
  * LibraryScreen.kt), the owner's direction being that Renzo look exactly like
  * Shiori: a 2/3 cover with 6dp corners, a 2px status strip across the top
@@ -82,7 +59,6 @@ fun PosterCard(
     /** Fixed width for rows; null = fill the parent (grid cells size the card). */
     width: Dp? = null,
     /** Kept for callers; cards are uniform now that the title sits on the cover. */
-    @Suppress("UNUSED_PARAMETER") metrics: CardMetrics? = null,
 ) {
     val size = top.levitatemedia.renzo.tv.ui.kit.currentCardSize()
     val isTv = top.levitatemedia.renzo.tv.ui.kit.LocalIsTv.current

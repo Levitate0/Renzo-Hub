@@ -43,9 +43,6 @@ interface AccountApi {
     @GET("api/users")
     suspend fun listUsers(): List<UserDto>
 
-    @GET("api/users/{id}")
-    suspend fun getUser(@Path("id") id: String): UserDto
-
     @POST("api/users")
     suspend fun createUser(@Body body: CreateUserRequestDto): UserDto
 

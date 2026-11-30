@@ -225,17 +225,6 @@ fun HomeShell(
     val keyboard = LocalSoftwareKeyboardController.current
     val app = ShioriRuntime.app
 
-    // Queue metrics drive the drawer's Queue badge/live dot and the footer
-    // download-status row (web: useDownloadsMetrics).
-    var metrics by remember { mutableStateOf(DownloadsMetricsDto()) }
-    LaunchedEffect(drawerState.isOpen, current) {
-        while (true) {
-            runCatching { app.network.currentApi()?.downloadMetrics() }
-                .getOrNull()?.let { metrics = it }
-            delay(10_000)
-        }
-    }
-
     // externalDomain for the full OPDS URL the account panel copies.
     var externalDomain by remember { mutableStateOf("") }
     var importFolder by remember { mutableStateOf("") }
@@ -256,6 +245,18 @@ fun HomeShell(
     // top command bar as desktop, not the old persistent left rail — a 1080p
     // set reports ~960dp, so the isTv term is what makes it qualify.
     val wide = isTv || screenWidthDp() >= 1024.dp
+
+    // Queue metrics drive the drawer's Queue badge/live dot (web:
+    // useDownloadsMetrics). Wide has no drawer and ShioriCommandBar polls the
+    // same numbers itself, so only the narrow layout polls here.
+    var metrics by remember { mutableStateOf(DownloadsMetricsDto()) }
+    LaunchedEffect(drawerState.isOpen, current, wide) {
+        while (!wide) {
+            runCatching { app.network.currentApi()?.downloadMetrics() }
+                .getOrNull()?.let { metrics = it }
+            delay(10_000)
+        }
+    }
 
     // On a set-top box, Back from a section must land somewhere rather than
     // dropping out of the app; Library is home. Touch keeps its existing

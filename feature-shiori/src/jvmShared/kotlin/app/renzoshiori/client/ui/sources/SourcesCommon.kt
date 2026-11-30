@@ -37,7 +37,6 @@ import kotlin.math.min
 
 // ── globals.css --sources-* custom properties ───────────────────────────────
 internal val SourcesLine = Color.White.copy(alpha = 0.06f)
-internal val SourcesLineStrong = Color.White.copy(alpha = 0.12f)
 internal val SourcesBgCard = Color(0xFF0E0E11)              // hsl(240 9% 6%)
 internal val SourcesFailing = Color(0xFFEF4444)
 internal val SourcesFailingSoft = Color(0x1AEF4444)          // hsla(0 84% 60% / 0.10)

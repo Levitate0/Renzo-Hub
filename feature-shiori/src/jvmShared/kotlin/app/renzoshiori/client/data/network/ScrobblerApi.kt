@@ -9,7 +9,6 @@ import app.renzoshiori.client.data.model.OAuthAuthorizeResponseDto
 import app.renzoshiori.client.data.model.ScrobblerConfigDto
 import app.renzoshiori.client.data.model.ScrobblerConfigUpdateDto
 import app.renzoshiori.client.data.model.ScrobblerConnectedDto
-import app.renzoshiori.client.data.model.ScrobblerSyncStatusDto
 import app.renzoshiori.client.data.model.SeriesMatchSearchDto
 import app.renzoshiori.client.data.model.SeriesMatchSearchResultDto
 import app.renzoshiori.client.data.model.SeriesMatchStatusDto
@@ -82,7 +81,4 @@ interface ScrobblerApi {
     // ── Sync ────────────────────────────────────────────────────────────
     @POST("api/scrobbler/sync")
     suspend fun triggerSync(): Response<ResponseBody>
-
-    @GET("api/scrobbler/sync/status")
-    suspend fun syncStatus(): List<ScrobblerSyncStatusDto>
 }

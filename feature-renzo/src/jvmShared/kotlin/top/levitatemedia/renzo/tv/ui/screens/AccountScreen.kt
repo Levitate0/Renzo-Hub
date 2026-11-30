@@ -1059,16 +1059,6 @@ private fun StatePill(state: PillState, label: String) {
 private fun roleLabel(r: String): String =
     if (r == "owner") "Owner" else if (r == "manager") "Manager" else "User"
 
-@Composable
-private fun RoleBadge(role: String) {
-    val color = when (role) {
-        "owner" -> RenzoColors.Primary
-        "manager" -> Color(0xFFD8B4FE)
-        else -> Color(0xFF93C5FD)
-    }
-    RenzoBadge(roleLabel(role), color, icon = Icons.Filled.MilitaryTech)
-}
-
 /**
  * Shiori's SettingsCard (rounded-xl border bg-card, titleMedium + bodySmall
  * description), with the two things Renzo's panes need on top: a rich-text

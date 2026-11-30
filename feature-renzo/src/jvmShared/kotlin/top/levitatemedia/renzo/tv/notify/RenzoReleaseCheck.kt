@@ -37,7 +37,7 @@ object RenzoReleaseCheck {
     suspend fun run(prefs: Prefs, client: ApiClient): List<ReleaseNotice> {
         val target = HubTarget.Renzo
         if (!ReleaseAlerts.anyOn(target)) return emptyList()
-        if (prefs.serverUrl == null || prefs.sessionCookie == null) return emptyList()
+        if (prefs.serverUrl == null || (prefs.sessionCookie == null && !prefs.authDisabled)) return emptyList()
 
         val primed = ReleaseAlerts.primed(target)
         val heads: ReleaseHeadsResponse = client.get("/api/library/release-heads")

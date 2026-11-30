@@ -84,6 +84,8 @@ data class ReaderUiState(
     val appending: Boolean = false,
     /** Why the next chapter couldn't be appended — surfaced with a Retry. */
     val appendError: String? = null,
+    /** The paid chapter (number, name) infinite scroll stopped at, if it stopped at one. */
+    val appendLocked: Pair<Double, String>? = null,
     val openingLabel: String? = null,
     val arrivedLabel: String? = null,
     val cacheBusy: Boolean = false,
@@ -195,6 +197,12 @@ class ReaderViewModel(
     private var lastReportedKey = ""
     private var lastReportedPage = -1
     private var lastReportAt = 0L
+    /** The rate-limited position still owed to the server (see reportProgress). */
+    private var progressTrail: kotlinx.coroutines.Job? = null
+    // Chapters seen at some page before their last. Arriving straight on the last
+    // page (scrolling up into the previous chapter, or opening at the end) is not
+    // reading it, so only a chapter read up to there is completed.
+    private val readBeforeEnd = java.util.Collections.synchronizedSet(HashSet<String>())
     /** Progress reporting is armed a moment after load so layout/resume churn isn't written as reading. */
     private var progressArmedAt = 0L
     private var appendStopped = false
@@ -248,6 +256,7 @@ class ReaderViewModel(
                 lockedUrl = null,
                 autoBuying = false,
                 autoBuyError = null,
+                appendLocked = null,
                 openingLabel = openingLabel,
                 arrivedLabel = null,
             )
@@ -561,7 +570,8 @@ class ReaderViewModel(
     private fun resumeFrom(chapter: ReaderChapterDto?, pageCount: Int): Int {
         val ch = chapter ?: return 0
         if (ch.isCompleted || ch.progress <= 0f || ch.progress >= 1f || pageCount <= 0) return 0
-        return (ch.progress * pageCount).toInt().coerceIn(0, pageCount - 1)
+        // Progress is the 1-based page seen / count; reopen ON that page, not the one after.
+        return (Math.round(ch.progress * pageCount) - 1).coerceIn(0, pageCount - 1)
     }
 
     private fun loadOfflinePages(key: String): List<Any>? {
@@ -615,7 +625,14 @@ class ReaderViewModel(
         val list = s.readable
         val idx = list.indexOfFirst { it.number == last.chapterNumber }
         val next = if (idx < 0) null else list.getOrNull(idx + 1)
-        if (next == null || next.locked) { appendStopped = true; return }
+        if (next == null) { appendStopped = true; return }
+        // Don't roll a paid chapter into the strip — but say so, rather than
+        // reporting a failed load (web: appendLocked).
+        if (next.locked) {
+            appendStopped = true
+            _state.update { it.copy(appendLocked = next.number to s.nameOf(next)) }
+            return
+        }
 
         appending = true
         _state.update { it.copy(appending = true) }
@@ -648,7 +665,10 @@ class ReaderViewModel(
                         _state.update { it.copy(appendError = result.message) }
                     }
                 }
-                is SegResult.Locked -> appendStopped = true
+                is SegResult.Locked -> {
+                    appendStopped = true
+                    _state.update { it.copy(appendLocked = next.number to it.nameOf(next)) }
+                }
             }
             lastAppendAt = (System.nanoTime() / 1_000_000)
             appending = false
@@ -804,22 +824,34 @@ class ReaderViewModel(
         if (previewMihonId != null) return
         val total = seg.pageCount
         if (total == 0) return
-        if (System.currentTimeMillis() < progressArmedAt) return
-
         val page1 = (page0 + 1).coerceAtMost(total)
         val key = seg.chapterNumber.toString()
+        if (page1 < total) readBeforeEnd.add(key) // even during the open churn below
+        if (System.currentTimeMillis() < progressArmedAt) return
+
         if (key == lastReportedKey && page1 == lastReportedPage) return
 
         val now = System.currentTimeMillis()
         val atEnd = page1 >= total
         // Rate-limit writes within a chapter so scrolling doesn't spam; the end
-        // is always reported so completion is never missed.
-        if (key == lastReportedKey && !atEnd && now - lastReportAt < 800) return
+        // is always reported so completion is never missed. A skipped position
+        // is sent once the window closes (replaced by any newer one for the same
+        // chapter): dropping it left the saved spot pages behind wherever a
+        // quick scroll stopped. A pending one for another chapter is left to send.
+        if (key == lastReportedKey) progressTrail?.cancel()
+        if (key == lastReportedKey && !atEnd && now - lastReportAt < 800) {
+            val wait = 800 - (now - lastReportAt)
+            progressTrail = viewModelScope.launch {
+                delay(wait)
+                reportProgress(seg, page0)
+            }
+            return
+        }
         lastReportedKey = key
         lastReportedPage = page1
         lastReportAt = now
 
-        val markRead = atEnd && _state.value.settings.autoMarkRead
+        val markRead = atEnd && _state.value.settings.autoMarkRead && (total == 1 || key in readBeforeEnd)
         val progress = (page1.toFloat() / total).coerceAtMost(1f)
         _state.update { st ->
             st.copy(
@@ -850,7 +882,7 @@ class ReaderViewModel(
                         filename = seg.filename,
                         // The server completed the chapter at the last page
                         // whatever this setting said (review finding 52).
-                        autoComplete = _state.value.settings.autoMarkRead,
+                        autoComplete = markRead,
                     ),
                 )
             }.onFailure { if (it is java.io.IOException) unreachable = true }
@@ -939,9 +971,15 @@ class ReaderViewModel(
         return keep
     }
 
+    /**
+     * Chapter-list pick. Continuous mode scrolls to a chapter already in the
+     * strip before calling this (ReaderScreen); anything else opens it — even
+     * the opening chapter, which infinite scroll may have moved away from.
+     * Only re-picking the one chapter already on its own is a no-op.
+     */
     fun jumpToChapter(number: Double) {
         val s = _state.value
-        if (number == s.chapterNumber && s.segments.size == 1) return
+        if (s.segments.size == 1 && s.segments[0].chapterNumber == number) return
         openChapter(number, s.chapters.firstOrNull { it.number == number }?.let { s.nameOf(it) })
     }
 

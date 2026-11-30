@@ -24,10 +24,13 @@ class Repo(val client: ApiClient) {
         return client.post<LoginResponse>("/api/auth/login", body.toString()).user
     }
 
-    /** Password-reset email. The server response is ALWAYS generic (no enumeration). */
+    /**
+     * Password-reset email. A 2xx is ALWAYS generic (no enumeration); a refusal
+     * (e.g. a rate limit) throws [ApiError] so the form can say nothing was sent.
+     */
     suspend fun forgot(username: String) {
         val body = buildJsonObject { put("username", username) }
-        try { client.raw("/api/auth/forgot", "POST", body.toString()) } catch (_: Exception) { /* generic regardless */ }
+        client.raw("/api/auth/forgot", "POST", body.toString())
     }
 
     /**
@@ -202,10 +205,6 @@ class Repo(val client: ApiClient) {
                 put("durationMs", durationMs)
             }.toString(),
         )
-    }
-
-    suspend fun clearResume(id: Int, ep: Int) {
-        client.raw("/api/titles/$id/resume/$ep", "DELETE")
     }
 
     /**

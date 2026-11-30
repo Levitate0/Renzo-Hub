@@ -808,9 +808,3 @@ fun DeleteDownloadsDialog(state: SeriesDetailUiState, vm: SeriesDetailViewModel)
         },
     )
 }
-
-/** Small spacer helper so the section reads like the web's `space-y-2`. */
-@Composable
-fun RowGap(height: Int = 8) {
-    Spacer(Modifier.height(height.dp))
-}

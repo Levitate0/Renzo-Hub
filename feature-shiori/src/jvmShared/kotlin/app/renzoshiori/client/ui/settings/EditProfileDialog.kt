@@ -101,6 +101,9 @@ fun UserEditDialog(
     var level by remember(user.id) { mutableStateOf(user.level) }
     var isActive by remember(user.id) { mutableStateOf(user.isActive) }
     var email by remember(user.id) { mutableStateOf(user.email ?: "") }
+    // Your own reset address needs your password to change (as on the Account screen).
+    var currentPassword by remember(user.id) { mutableStateOf("") }
+    val emailNeedsPassword = isSelf && user.hasPassword && email.trim() != (user.email ?: "")
     var removeAvatar by remember(user.id) { mutableStateOf(false) }
     var avatarBase64 by remember(user.id) { mutableStateOf<String?>(null) }
     var avatarContentType by remember(user.id) { mutableStateOf<String?>(null) }
@@ -210,6 +213,9 @@ fun UserEditDialog(
             hint = "Password-reset links are sent here. Leave empty to disable email reset for " +
                 "this account.",
         )
+        if (emailNeedsPassword) {
+            LabelledField("Current password", currentPassword, { currentPassword = it }, password = true)
+        }
 
         // ── OPDS path ───────────────────────────────────────────────────
         FieldLabel("OPDS Path")
@@ -299,6 +305,7 @@ fun UserEditDialog(
                         avatarContentType = avatarContentType.takeIf { !removeAvatar && avatarBase64 != null },
                         removeAvatar = if (removeAvatar) true else null,
                         email = email.trim().takeIf { it != (user.email ?: "") },
+                        currentPassword = currentPassword.takeIf { emailNeedsPassword },
                         level = level.takeIf { canChangeLevelOrActive && it != user.level },
                         isActive = isActive.takeIf { canChangeLevelOrActive && it != user.isActive },
                     )

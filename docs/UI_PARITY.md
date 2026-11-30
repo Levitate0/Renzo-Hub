@@ -3,8 +3,7 @@
 >
 > The `ui/…` paths in the table are relative to
 > `feature-shiori/src/jvmShared/kotlin/app/renzoshiori/client/ui/` in this
-> repository. The 🔄 marks date from the original port: every screen in the
-> table now exists and ships in the Hub. Open differences between the Hub and
+> repository. Every screen in the table exists and ships in the Hub. Open differences between the Hub and
 > the web are tracked in [`PARITY-GAPS.md`](PARITY-GAPS.md), not here.
 
 # UI parity contract — native Compose app ⇄ web frontend
@@ -35,25 +34,25 @@ Two absolute rules added after the 2026-08-01 review:
 | `home/HomeShell.kt` drawer | `components/comp/layout/section-pills.tsx` `SectionList` + drawer footer | ✅ all 7 sections incl. native-only Downloads, accent bar, Queue dot+badge, footer = offline pill + download status + GitHub/Website |
 | `home/HomeShell.kt` account panel | `components/comp/layout/user-menu.tsx` | ✅ slides in from the RIGHT; role badge, OPDS copy (full external URL), every item live, Import Series picker modal, adult toggle |
 | `components/DownloadsPanel.kt` + `home/HomeShell.kt` `DownloadStatusBar` | `components/comp/layout/download-status.tsx` | ✅ desktop: the counters open the live downloads panel (icon ringed with the running downloads' progress, rows open their series, View full queue). Replaced the floating Activity Dock 2026-10-17. TV: counters → Queue. Phone: no live panel (deliberate, see PARITY-GAPS) |
-| `library/LibraryScreen.kt` | `app/library/page.tsx` + `components/comp/series/list-series/*` | 🔄 full port in progress |
-| `browse/BrowseScreen.kt` | `app/cloud-latest/page.tsx` | 🔄 full port in progress (spotlight hero, source picker, add-to-library) |
-| `downloads/DownloadsScreen.kt` | `app/downloads/page.tsx` | 🔄 new screen in progress |
-| `queue/QueueScreen.kt` | `app/queue/page.tsx` | 🔄 full port in progress |
-| `updates/UpdatesScreen.kt` | `app/updates/page.tsx` | 🔄 full port in progress |
-| `series/SeriesDetailScreen.kt` | `app/library/series/page.tsx` + `components/comp/series/detail/*` | 🔄 full port in progress (hero, chapters toolbar, **sources card**, dialogs) |
-| `reader/ReaderScreen.kt` | `app/reader/page.tsx` + `components/comp/reader/*` | 🔄 full port in progress (top bar, scrubber, settings sheet, chapter list) |
+| `library/LibraryScreen.kt` | `app/library/page.tsx` + `components/comp/series/list-series/*` | ✅ |
+| `browse/BrowseScreen.kt` | `app/cloud-latest/page.tsx` | ✅ (spotlight hero, source picker, add-to-library) |
+| `downloads/DownloadsScreen.kt` | — (Hub-only: the web Downloads page was removed 2026-11-30) | ✅ |
+| `queue/QueueScreen.kt` | `app/queue/page.tsx` | ✅ |
+| `updates/UpdatesScreen.kt` | `app/updates/page.tsx` | ✅ |
+| `series/SeriesDetailScreen.kt` | `app/library/series/page.tsx` + `components/comp/series/detail/*` | ✅ (hero, chapters toolbar, **sources card**, dialogs) |
+| `reader/ReaderScreen.kt` | `app/reader/page.tsx` (the whole web reader is this one file) | ✅ top bar, scrubber, settings sheet, chapter list |
 | `reader/ReaderOverlays.kt` `ChapterBreak` / `ChapterDivider` / `EndOfChapter` + `ReaderScreen.kt` `BreakStop` | `app/reader/page.tsx` `ChapterBreak` / divider render / `EndOfChapter` + the scroll tracker's momentum stop | ✅ continuous-mode chapter break: full-width band, own dark surface with accent edges, large next-chapter name, rests at 60% of the screen (end block fills it), Back to series; "Stop flicks at chapter breaks" (default on: a flick stops with the break centred; drags, the mouse wheel, keys and tap-zone steps never); chapter-crossing pill. Added 2026-10-18 after the owner kept scrolling past breaks. Compose runs a custom fling behaviour after every mouse-wheel scroll (only its own default is exempt), so the strip keeps the default and `BreakStop` is a nested-scroll connection that only ever sees real flings (onPreFling + SideEffect scrolls). A custom fling made the wheel coast and seem to accelerate (1.5.10), and 1.5.11's pointer watcher still let some through on Windows; 1.5.12 has no custom fling at all. Web-only nuance: a break that lands under a reader parked on the end block starts full height there |
-| `status/StatusScreen.kt` | `app/status/page.tsx` | 🔄 new screen in progress |
+| `status/StatusScreen.kt` | `app/status/page.tsx` | ✅ |
 | `settings/NotificationsSection.kt` + the bell in `series/SeriesHeroSection.kt` (twins: Renzo `NotificationsPane.kt` + the bell in `TitleScreen.kt`) | — none: Hub on Android phones only | ✅ native-only (2026-10-19). Account → Notifications holds the switch for the whole library; the bell sets one series. The background check (app `ReleaseWorker`, every ~30 min) keeps the highest chapter/episode number seen per series and announces only numbers above it, so a chapter re-added or replaced by another source, a backup source filling in an older one, or a better release of an episode never notifies. Shiori also skips chapters published more than 14 days before they were found. See PARITY-GAPS (deliberate) |
-| `sources/SourcesScreen.kt` | `app/providers/page.tsx` + `components/comp/sources/*` | 🔄 new screen in progress |
-| `settings/AccountScreen.kt` | `app/account/page.tsx` (Account / Site Logins / Scrobbler) | 🔄 full port in progress |
-| `settings/AppearanceScreen.kt` | `app/appearance/page.tsx` | 🔄 new screen in progress |
-| `settings/UsersScreen.kt` | `app/users/page.tsx` | 🔄 new screen in progress |
-| `settings/ServerSettingsScreen.kt` | `components/comp/settings-manager.tsx` | 🔄 new screen in progress |
-| `settings/TrackersScreen.kt` | `components/comp/scrobbler/*` | 🔄 new screen in progress |
-| `importwizard/` | `components/providers/import-wizard-provider.tsx` | 🔄 new flow in progress |
-| `onboarding/` | `lib/utils/onboarding.ts` + walkthrough component | 🔄 new flow in progress |
-| `auth/LoginScreen.kt` + password flows | `app/login`, `app/user-select`, `app/auth/*` | 🔄 full port in progress |
+| `sources/SourcesScreen.kt` | `app/providers/page.tsx` + `components/comp/sources/*` | ✅ |
+| `settings/AccountScreen.kt` | `app/account/page.tsx` (Account / Site Logins / Scrobbler) | ✅ |
+| `settings/AppearanceScreen.kt` | `app/appearance/page.tsx` | ✅ |
+| `settings/UsersScreen.kt` | `app/users/page.tsx` | ✅ |
+| `settings/ServerSettingsScreen.kt` | `components/comp/settings-manager.tsx` | ✅ |
+| `settings/TrackersScreen.kt` | `components/comp/scrobbler/*` | ✅ |
+| `importwizard/` | `components/providers/import-wizard-provider.tsx` | ✅ |
+| `onboarding/` | `lib/utils/onboarding.ts` + walkthrough component | ✅ |
+| `auth/LoginScreen.kt` + password flows | `app/login`, `app/user-select`, `app/auth/*` | ✅ |
 | `auth/ConnectScreen.kt` | old `res/layout/activity_main.xml` serverPanel | ✅ pixel-faithful — user asked to KEEP this one as-is |
 
 ## Architecture notes for parallel porting

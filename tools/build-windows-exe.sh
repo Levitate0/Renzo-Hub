@@ -6,19 +6,27 @@
 #   3. an NSIS launcher exe + NSIS installer
 #   4. Authenticode signing with osslsigncode (hub-codesign.pfx)
 #
-# Environment (all optional):
-#   VERSION   installer version string            (default 1.0.0)
-#   WORK      scratch/cache dir                   (default /tmp/renzohub-exe)
-#   OUT_DIR   where RenzoHub-Setup.exe lands      (default <repo>/build/out)
+# Environment:
 #   SIGN_DIR  folder holding hub-codesign.pfx and hub-codesign-password.txt.
-#             Unset = the launcher and installer are built UNSIGNED.
+#             Required, unless ALLOW_UNSIGNED=1 is set for a local test build.
+#   VERSION   installer version string  (default: versionName in app/build.gradle.kts)
+#   WORK      scratch/cache dir         (default <repo>/build/windows-exe)
+#   OUT_DIR   where RenzoHub-Setup.exe lands (default <repo>/build/out)
 set -euo pipefail
 
 HUB="$(cd "$(dirname "$0")/.." && pwd)"
-VERSION="${VERSION:-1.0.0}"
-WORK="${WORK:-/tmp/renzohub-exe}"
+VERSION="${VERSION:-$(sed -n 's/^ *versionName = "\(.*\)"$/\1/p' "$HUB/app/build.gradle.kts" | head -1)}"
+[ -n "$VERSION" ] || { echo "VERSION unset and no versionName found in app/build.gradle.kts"; exit 1; }
+# Per-checkout, not a fixed /tmp path another local user could pre-create.
+WORK="${WORK:-$HUB/build/windows-exe}"
 OUT_DIR="${OUT_DIR:-$HUB/build/out}"
 SIGN_DIR="${SIGN_DIR:-}"
+ALLOW_UNSIGNED="${ALLOW_UNSIGNED:-}"
+# Fail before the long build, not after it: an unsigned installer must be asked for.
+if [ -z "$SIGN_DIR" ] && [ "$ALLOW_UNSIGNED" != 1 ]; then
+  echo "SIGN_DIR is not set. Point it at the signing folder, or set ALLOW_UNSIGNED=1 for an unsigned test build."
+  exit 1
+fi
 # The JRE bundled into a signed installer: an exact Temurin build, pinned by
 # Adoptium's published sha256 (not "latest", which changes under the script).
 JDK_VER="21.0.13+9"
@@ -42,6 +50,15 @@ else
   JLINK=jlink
 fi
 
+# Downloads are re-verified against their pinned sha256 on every run, cached
+# or not, and always unpacked fresh from the verified file.
+fetch() { # url sha256 file
+  if ! echo "$2  $3" | sha256sum -c --quiet - >/dev/null 2>&1; then
+    curl -sfL -o "$3" "$1"
+    echo "$2  $3" | sha256sum -c --quiet - || { echo "checksum mismatch: $3"; exit 1; }
+  fi
+}
+
 echo "── 1/5 uber jar (windows natives)"
 (cd "$HUB" && ./gradlew -q :hub-desktop:packageUberJarForCurrentOS -PhubDesktopOs=windows)
 JAR="$(ls "$HUB"/hub-desktop/build/compose/jars/*.jar | head -1)"
@@ -51,13 +68,10 @@ unzip -l "$JAR" | grep skiko-windows-x64.dll > /dev/null || { echo "jar lacks Wi
 
 echo "── 2/5 windows JRE image"
 mkdir -p "$WORK"
-# A cache from before the pin (or from another version) is replaced.
-if ! grep -qx "JAVA_RUNTIME_VERSION=\"$JDK_VER-LTS\"" "$WORK/win-jdk/release" 2>/dev/null; then
-  rm -rf "$WORK/win-jdk" "$WORK"/jdk-*
-  curl -sfL -o "$WORK/win-jdk.zip" "$JDK_ZIP_URL"
-  echo "$JDK_SHA256  $WORK/win-jdk.zip" | sha256sum -c --quiet - || { echo "Windows JDK checksum mismatch"; exit 1; }
-  (cd "$WORK" && unzip -q win-jdk.zip && mv jdk-* win-jdk)
-fi
+fetch "$JDK_ZIP_URL" "$JDK_SHA256" "$WORK/win-jdk.zip"
+rm -rf "$WORK/win-jdk" "$WORK"/jdk-*
+(cd "$WORK" && unzip -q win-jdk.zip && mv jdk-* win-jdk)
+tr -d '\r' < "$WORK/win-jdk/release" | grep -qxF "JAVA_RUNTIME_VERSION=\"$JDK_VER-LTS\"" || { echo "Windows JDK is not $JDK_VER"; exit 1; }  # the file has CRLF endings
 rm -rf "$WORK/jre"
 "$JLINK" --module-path "$WORK/win-jdk/jmods" \
       --add-modules java.se,jdk.unsupported,jdk.crypto.ec,jdk.accessibility \
@@ -83,11 +97,9 @@ node "$RESEDIT/brand-javaw.mjs" "$WORK/stage/jre/bin/javaw.exe" "$WORK/stage/jre
 # package still carries under a GPL label; the guard below then refuses to
 # ship ANY plugin whose embedded licence string says GPL.
 VLC_PKG="$WORK/libvlc-$VLC_VER"
-if [ ! -d "$VLC_PKG" ]; then
-  curl -sL -o "$WORK/libvlc.nupkg" "$VLC_NUPKG_URL"
-  echo "$VLC_SHA256  $WORK/libvlc.nupkg" | sha256sum -c --quiet - || { echo "libvlc nupkg checksum mismatch"; exit 1; }
-  mkdir -p "$VLC_PKG" && unzip -q "$WORK/libvlc.nupkg" 'build/x64/*' -d "$VLC_PKG"
-fi
+fetch "$VLC_NUPKG_URL" "$VLC_SHA256" "$WORK/libvlc.nupkg"
+rm -rf "$VLC_PKG"
+mkdir -p "$VLC_PKG" && unzip -q "$WORK/libvlc.nupkg" 'build/x64/*' -d "$VLC_PKG"
 mkdir -p "$WORK/stage/vlc"
 cp -p "$VLC_PKG/build/x64/libvlc.dll" "$VLC_PKG/build/x64/libvlccore.dll" "$WORK/stage/vlc/"
 cp -rp "$VLC_PKG/build/x64/plugins" "$WORK/stage/vlc/plugins"
@@ -110,7 +122,7 @@ makensis -DOUTDIR="$WORK/stage" -DICON="$ICON" "$HUB/hub-desktop/windows/renzohu
 echo "── 4/5 signing the launcher, building + signing the installer"
 # The Hub's own identity (CN=Levitate Media), generated 2026-08-14 — the old
 # codesign.pfx signs as "Renzo Shiori", which is the app this exe replaces.
-# Signing material is never in the repo: point SIGN_DIR at it, or build unsigned.
+# Signing material is never in the repo: point SIGN_DIR at it (checked at the top).
 if [ -n "$SIGN_DIR" ]; then
   PFX="$SIGN_DIR/hub-codesign.pfx"
   [ -r "$PFX" ] && [ -r "$SIGN_DIR/hub-codesign-password.txt" ] \
@@ -127,7 +139,7 @@ if [ -n "$SIGN_DIR" ]; then
       -in "$1" -out "$1.signed" && mv "$1.signed" "$1"
   }
 else
-  echo "   SIGN_DIR not set — skipping Authenticode signing (the exe will be UNSIGNED)."
+  echo "   ALLOW_UNSIGNED=1 — skipping Authenticode signing (the exe will be UNSIGNED)."
   sign() { :; }
 fi
 sign "$WORK/stage/RenzoHub.exe"

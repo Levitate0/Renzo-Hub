@@ -4,11 +4,8 @@ import androidx.compose.ui.graphics.Color
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import kotlin.math.abs
-import kotlin.math.absoluteValue
 import kotlin.math.roundToInt
 
 /**
@@ -39,8 +36,6 @@ fun mergePreferences(existing: String?, updates: Map<String, JsonElement>): Stri
 
 fun prefString(raw: String?, key: String): String? =
     runCatching { parsePreferences(raw)[key]?.jsonPrimitive?.content }.getOrNull()
-
-fun prefJson(value: String): JsonElement = JsonPrimitive(value)
 
 // ── Theme presets ────────────────────────────────────────────────────────
 
@@ -106,24 +101,3 @@ fun parseHsl(hsl: String): Triple<Float, Float, Float> {
     return Triple(h, s, l)
 }
 
-/** Colour → `"H S% L%"`, mirroring hexToHslStr for the picker's readout. */
-fun colorToHslStr(color: Color): String {
-    val r = color.red
-    val g = color.green
-    val b = color.blue
-    val max = maxOf(r, g, b)
-    val min = minOf(r, g, b)
-    val l = (max + min) / 2f
-    val d = max - min
-    val s = if (d == 0f) 0f else d / (1f - abs(2f * l - 1f))
-    var h = 0f
-    if (d != 0f) {
-        h = when (max) {
-            r -> ((g - b) / d) % 6f
-            g -> (b - r) / d + 2f
-            else -> (r - g) / d + 4f
-        } * 60f
-        if (h < 0f) h += 360f
-    }
-    return hslToStr(h.absoluteValue, s, l)
-}

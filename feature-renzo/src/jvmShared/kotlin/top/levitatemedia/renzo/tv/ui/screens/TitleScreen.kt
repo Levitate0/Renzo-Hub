@@ -217,14 +217,9 @@ fun TitleScreen(
                 val todayIso = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) }
                 var progressBusy by remember { mutableStateOf(false) }
                 var trackOpen by remember { mutableStateOf(false) }
-                // Live per-episode download state (web overlays the ["jobs"] poll).
-                var jobs by remember { mutableStateOf<List<JobItem>>(emptyList()) }
-                LaunchedEffect(d.id) {
-                    while (true) {
-                        jobs = try { app.repo.jobs().filter { it.titleId == d.id } } catch (_: Exception) { jobs }
-                        kotlinx.coroutines.delay(4000)
-                    }
-                }
+                // Live per-episode download state (web overlays the ["jobs"] poll),
+                // read from the app-wide poll in RenzoBoot rather than a second one.
+                val jobs = app.jobs.value.filter { it.titleId == d.id }
                 val downloadsDenied = app.user.value?.downloadsDenied == true
 
                 fun setProgress(n: Int) {

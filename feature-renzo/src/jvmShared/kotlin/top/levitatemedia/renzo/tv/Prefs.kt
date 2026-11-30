@@ -69,6 +69,15 @@ class Prefs {
         get() = p.getString("lastUsername", null)?.takeIf { it.isNotBlank() }
         set(v) = p.putString("lastUsername", v)
 
+    /**
+     * The server answered /me with sign-in disabled (AUTH_DISABLED, LAN only).
+     * There is no session cookie then, so this is what says "signed in" to the
+     * code that would otherwise wait for one.
+     */
+    var authDisabled: Boolean
+        get() = p.getBoolean("authDisabled", false)
+        set(v) = p.putBoolean("authDisabled", v)
+
     /** Cached ccLang from /me — the fallback when offline of the per-user pref. */
     var ccLang: String
         get() = p.getString("ccLang", "en") ?: "en"
@@ -152,6 +161,6 @@ class Prefs {
 
     fun clearSession() { sessionCookie = null }
     fun forgetServer() {
-        p.remove("serverUrl"); session.set(null); p.remove("lastUsername")
+        p.remove("serverUrl"); session.set(null); p.remove("lastUsername"); p.remove("authDisabled")
     }
 }

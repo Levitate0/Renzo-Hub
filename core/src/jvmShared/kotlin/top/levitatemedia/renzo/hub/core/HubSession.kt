@@ -72,8 +72,6 @@ object HubSession {
         active = target
     }
 
-    fun activeTarget(): HubTarget? = active
-
     /**
      * The half whose server [url] is on, or null for any other host.
      *
@@ -116,8 +114,6 @@ object HubSession {
     /** See [RequestSigner.renew]. False when the half has no way to renew. */
     fun renew(target: HubTarget, rejected: Request): Boolean =
         halves[target]?.signer?.let { runCatching { it.renew(rejected) }.getOrDefault(false) } ?: false
-
-    fun hasSigner(target: HubTarget): Boolean = halves.containsKey(target)
 
     /**
      * For clients both halves share (the image loader): sign for whichever

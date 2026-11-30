@@ -44,6 +44,9 @@ class AppServices(
     val updatesCount = mutableStateOf(0)
     val activeJobs = mutableStateOf(0)
 
+    /** The last /api/jobs answer from the app-wide 4s poll; title pages read it. */
+    val jobs = mutableStateOf<List<top.levitatemedia.renzo.tv.api.JobItem>>(emptyList())
+
     init {
         // Restore the saved theme before the first frame (web: the inline
         // theme-seed script sets data-theme before paint).

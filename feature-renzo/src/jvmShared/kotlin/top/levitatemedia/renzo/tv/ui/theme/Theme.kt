@@ -37,7 +37,6 @@ object RenzoColors {
     val MutedForeground: Color get() = preset.value.mutedForeground
     val Secondary: Color get() = preset.value.secondary
     val Accent: Color get() = preset.value.accent
-    val AccentForeground = Color(0xFFFAFAFA) // hsl(0 0% 98%)
     val Border: Color get() = preset.value.border
     /** Rose by default — focus ring, active pill, Play (web --primary). */
     val Primary: Color get() = accentOverride.value ?: preset.value.primary
@@ -57,12 +56,6 @@ object RenzoColors {
     val Red400 = Color(0xFFF87171)
     val Red500 = Color(0xFFEF4444)
     val Sky400 = Color(0xFF38BDF8)
-    val Sky500 = Color(0xFF0EA5E9)
-    // Library folder-chip active gradient (library-chips.tsx from-indigo-500 to-indigo-400).
-    val Indigo500 = Color(0xFF6366F1)
-    val Indigo400 = Color(0xFF818CF8)
-    // PosterCard downloaded-dot halo: shadow-[0_0_0_3px_rgba(61,220,132,0.2)].
-    val DownloadedGreenHalo = Color(0x333DDC84)
 
     // Shiori's status names (feature-shiori ui/theme RenzoColors), so screens
     // ported from that half compile against the same vocabulary.

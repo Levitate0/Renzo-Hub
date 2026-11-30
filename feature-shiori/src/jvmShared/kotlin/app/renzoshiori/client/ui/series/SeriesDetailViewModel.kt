@@ -35,6 +35,7 @@ import app.renzoshiori.client.data.network.ProviderMatchDto
 import app.renzoshiori.client.data.network.ReorderFavoriteListsDto
 import app.renzoshiori.client.data.network.ScrobblerConfigDto
 import app.renzoshiori.client.data.network.SeriesDetailApi
+import app.renzoshiori.client.data.network.serverErrorMessage
 import app.renzoshiori.client.data.network.SeriesDetailSettingsDto
 import app.renzoshiori.client.data.network.SeriesExtendedDto
 import app.renzoshiori.client.data.network.SeriesIntegrityResultDto
@@ -327,7 +328,9 @@ class SeriesDetailViewModel(
     private suspend fun loadPermissionsAndSettings() {
         val a = api() ?: return
         val me = runCatching { a.me() }.getOrNull()
-        val level = me?.level ?: UserLevel.OWNER
+        // The web's guest-as-Owner default is for a session with no user at all;
+        // Hub is always signed in as someone, so a failed /me grants nothing.
+        val level = me?.level ?: UserLevel.USER
         val canManage = level >= UserLevel.MANAGER
         val defaults = parseDefaultPriorityOrder(me?.preferences)
         val settings: SeriesDetailSettingsDto =
@@ -335,7 +338,8 @@ class SeriesDetailViewModel(
         _state.update {
             it.copy(
                 canEdit = canManage,
-                canDelete = canManage,
+                // The server's DELETE /api/serie is Admin+ (SeriesController).
+                canDelete = level >= UserLevel.ADMIN,
                 canManageDownloads = canManage,
                 categories = if (settings.categorizedFolders) settings.categories else emptyList(),
                 canReorderCategories = level >= UserLevel.OWNER,
@@ -565,10 +569,17 @@ class SeriesDetailViewModel(
             prioritizeFreeChapters = prioritizeFreeOverride ?: series.prioritizeFreeChapters,
             providers = providers,
         )
-        return runCatching { d.updateSeries(payload) }
-            .onSuccess { applySeries(it, reseedOrder = true) }
-            .onFailure { toast("Couldn't save changes", "Please try again.", destructive = true) }
-            .isSuccess
+        val result = runCatching { d.updateSeries(payload) }
+        result.onSuccess { applySeries(it, reseedOrder = true) }
+        result.onFailure { e ->
+            // A failed save must not leave its change on screen: re-seed the
+            // switches/flags/cutoffs from the last server copy (only replaced on
+            // success), then refetch in case the server applied it anyway.
+            _state.value.series?.let { applySeries(it, reseedOrder = false) }
+            loadSeries()
+            toast("Couldn't save the series", e.serverErrorMessage("Please try again."), destructive = true)
+        }
+        return result.isSuccess
     }
 
     // ── Source pill toggles (title/cover/status are single-select) ─────────
@@ -603,10 +614,6 @@ class SeriesDetailViewModel(
         }
         result[providerId] = set(switches[providerId] ?: ProviderSwitchState(), enabled)
         return result
-    }
-
-    fun setFromChapter(providerId: String, value: String) {
-        _state.update { it.copy(providerFromChapters = it.providerFromChapters + (providerId to value)) }
     }
 
     /** Commit the "After ch." box (the web commits on blur / Enter). */
@@ -851,11 +858,12 @@ class SeriesDetailViewModel(
     fun deleteSeries(alsoPhysical: Boolean) = viewModelScope.launch {
         val d = detail() ?: return@launch
         _state.update { it.copy(deletePending = true) }
-        runCatching { d.deleteSeries(seriesId, alsoPhysical) }
+        // A refusal (e.g. 403) comes back as a Response, not an exception.
+        runCatching { d.deleteSeries(seriesId, alsoPhysical).also { if (!it.isSuccessful) throw retrofit2.HttpException(it) } }
             .onSuccess { _state.update { s -> s.copy(deletePending = false, deleted = true) } }
             .onFailure {
                 _state.update { s -> s.copy(deletePending = false) }
-                toast("Couldn't delete series", "Please try again.", destructive = true)
+                toast("Couldn't delete the series", it.serverErrorMessage("Please try again."), destructive = true)
             }
     }
 
