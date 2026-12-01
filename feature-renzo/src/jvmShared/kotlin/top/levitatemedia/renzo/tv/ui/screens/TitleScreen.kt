@@ -297,7 +297,7 @@ fun TitleScreen(
                                     app.prefs.serverUrl?.let { base ->
                                         val nums = d.episodeList.filter { it.hasFile }.map { it.number }
                                         if (nums.isNotEmpty()) {
-                                            enqueueEpisodes(d, nums, base)
+                                            enqueueEpisodes(d, nums, base, app.prefs.lastUsername?.lowercase())
                                             offlineRevision++
                                         }
                                     }
@@ -341,13 +341,22 @@ fun TitleScreen(
                                         },
                                         onSaveOffline = {
                                             app.prefs.serverUrl?.let { base ->
-                                                enqueueEpisodes(d, listOf(ep.number), base)
+                                                enqueueEpisodes(d, listOf(ep.number), base, app.prefs.lastUsername?.lowercase())
                                                 offlineRevision++
                                             }
                                         },
                                         onRemoveOffline = {
                                             app.offline.deleteItem(episodeKey(d.id, ep.number))
                                             offlineRevision++
+                                        },
+                                        onDeleteDownload = {
+                                            scope.launch {
+                                                try {
+                                                    app.repo.deleteDownload(d.id, ep.number)
+                                                    toast("Deleted E${ep.number} download")
+                                                    reload++
+                                                } catch (e: Exception) { toast(e.message ?: "Couldn't delete the download") }
+                                            }
                                         },
                                         modifier = Modifier.weight(1f),
                                     )
@@ -903,9 +912,12 @@ private fun EpisodeTile(
     onDownload: (Boolean) -> Unit,
     onSaveOffline: () -> Unit,
     onRemoveOffline: () -> Unit,
+    onDeleteDownload: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var menuOpen by remember(ep.number) { mutableStateOf(false) }
+    // The web asks with window.confirm; here the item asks for a second press.
+    var confirmDelete by remember(ep.number, menuOpen) { mutableStateOf(false) }
     var focused by remember { mutableStateOf(false) }
     Column(
         modifier
@@ -1063,6 +1075,10 @@ private fun EpisodeTile(
                         EpMenuItem("Remove from device") { menuOpen = false; onRemoveOffline() }
                     } else {
                         EpMenuItem("Save to device") { menuOpen = false; onSaveOffline() }
+                    }
+                    EpMenuItem(if (confirmDelete) "Press again to delete" else "Delete download") {
+                        if (!confirmDelete) confirmDelete = true
+                        else { menuOpen = false; onDeleteDownload() }
                     }
                 }
             }

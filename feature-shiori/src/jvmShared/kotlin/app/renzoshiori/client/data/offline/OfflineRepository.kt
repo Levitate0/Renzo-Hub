@@ -16,7 +16,19 @@ import top.levitatemedia.renzo.hub.core.offline.HubOfflineFiles
  * read — see ManifestMigration — so existing downloads carry over untouched.
  */
 class OfflineRepository(private val store: HubOfflineFiles) {
-    private val library = OfflineLibrary(store, HubTarget.Shiori)
+    private val library = OfflineLibrary(store, HubTarget.Shiori, ::owner)
+
+    /**
+     * The signed-in account, lower-cased: its downloads are the only ones
+     * shown. Kept in the store, not the token store, because a login without
+     * "Remember me" leaves no username there, and an offline start must still
+     * know whose device library to open.
+     */
+    fun owner(): String? = store.kvGet(OWNER_KEY)?.takeIf { it.isNotBlank() }
+
+    fun setOwner(username: String?) = store.kvSet(OWNER_KEY, username?.lowercase() ?: "")
+
+    private companion object { const val OWNER_KEY = "shiori.offlineOwner" }
 
     data class OfflineSeries(
         val seriesId: String,

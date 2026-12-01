@@ -11,21 +11,27 @@ import top.levitatemedia.renzo.hub.core.HubTarget
 class OfflineLibrary(
     val store: HubOfflineFiles,
     private val target: HubTarget,
+    /** The signed-in account (lower-cased), whose downloads are the only ones shown. */
+    private val owner: () -> String?,
 ) {
+    private fun mine(): List<OfflineItem> {
+        val me = owner()
+        return store.getManifest().itemsFor(target).filter { it.visibleTo(me) }
+    }
+
     /** Parents that actually have at least one complete item. */
     fun listParents(): List<OfflineParent> {
-        val m = store.getManifest()
-        val withItems = m.itemsFor(target).filter { it.complete }.map { it.parentId }.toSet()
-        return m.parentsFor(target).filter { it.parentId in withItems }.sortedBy { it.title.lowercase() }
+        val withItems = mine().filter { it.complete }.map { it.parentId }.toSet()
+        return store.getManifest().parentsFor(target).filter { it.parentId in withItems }.sortedBy { it.title.lowercase() }
     }
 
     fun listItems(parentId: String? = null): List<OfflineItem> =
-        store.getManifest().itemsFor(target)
+        mine()
             .filter { it.complete && (parentId == null || it.parentId == parentId) }
             .sortedBy { it.ordinal }
 
     fun item(itemKey: String): OfflineItem? =
-        store.getManifest().items[DownloadManifest.itemKey(target, itemKey)]
+        store.getManifest().items[DownloadManifest.itemKey(target, itemKey)]?.takeIf { it.visibleTo(owner()) }
 
     /** True only for a fully-downloaded item — a partial transfer must not count. */
     fun isOffline(itemKey: String): Boolean = item(itemKey)?.complete == true
@@ -40,12 +46,23 @@ class OfflineLibrary(
     fun assetsOf(itemKey: String, role: AssetRole): List<OfflineAsset> =
         item(itemKey)?.assets?.filter { it.role == role }?.sortedBy { it.index } ?: emptyList()
 
-    fun totalBytes(): Long = store.getManifest().itemsFor(target).sumOf { it.bytes }
+    fun totalBytes(): Long = mine().sumOf { it.bytes }
 
-    /** Removes the files and the manifest entry, and the parent once empty. */
+    /**
+     * Removes the files and the manifest entry, and the parent once empty.
+     * An item another account also saved only loses this account.
+     */
     fun deleteItem(itemKey: String) {
         val key = DownloadManifest.itemKey(target, itemKey)
-        val existing = store.getManifest().items[key] ?: return
+        val me = owner()
+        val existing = store.getManifest().items[key]?.takeIf { it.visibleTo(me) } ?: return
+        if (me != null && existing.owners.size > 1) {
+            store.updateManifest { m ->
+                val cur = m.items[key] ?: return@updateManifest m
+                m.copy(items = m.items + (key to cur.copy(owners = cur.owners - me)))
+            }
+            return
+        }
         existing.assets.forEach { store.deletePath(it.relPath) }
         store.updateManifest { m ->
             val items = m.items - key

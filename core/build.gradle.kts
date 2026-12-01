@@ -69,7 +69,19 @@ kotlin {
                 implementation(libs.junit)
             }
         }
+        // Desktop-side tests: jvmShared code that needs a real KeyValuePrefs
+        // (Android's needs a Context).
+        val desktopTest by getting {
+            dependencies {
+                implementation(libs.junit)
+            }
+        }
     }
+}
+
+// Desktop prefs go to $XDG_CONFIG_HOME/RenzoHub: keep test runs out of the real one.
+tasks.named<Test>("desktopTest") {
+    environment("XDG_CONFIG_HOME", layout.buildDirectory.dir("tmp/desktopTest-config").get().asFile.absolutePath)
 }
 
 android {

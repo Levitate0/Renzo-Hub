@@ -42,7 +42,15 @@ data class OfflineItem(
      * file must never be offered to the player.
      */
     val complete: Boolean = true,
-)
+    /**
+     * Lower-cased usernames of the accounts that saved this item; only they
+     * see it (review finding 16). Empty = saved before owners were recorded,
+     * shown to every account.
+     */
+    val owners: Set<String> = emptySet(),
+) {
+    fun visibleTo(owner: String?): Boolean = owners.isEmpty() || (owner != null && owner in owners)
+}
 
 /** A series (Shiori) or title (Renzo) that owns downloaded items. */
 @Serializable

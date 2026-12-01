@@ -26,7 +26,7 @@ class AppServices(
     val repo = Repo(client)
     val nav = AppNav()
 
-    val offline = top.levitatemedia.renzo.tv.offline.renzoOfflineLibrary(offlineStore)
+    val offline = top.levitatemedia.renzo.tv.offline.renzoOfflineLibrary(offlineStore) { prefs.lastUsername?.lowercase() }
 
     /** Logged-in user (null until /me or login succeeds). */
     val user = mutableStateOf<PublicUser?>(null)

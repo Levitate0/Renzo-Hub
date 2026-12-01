@@ -96,6 +96,15 @@ class AuthViewModel : ViewModel() {
     val rememberedUsername: String? get() = tokenStore.lastUsername
 
     init {
+        // Whose downloads this device shows (review finding 16). The offline
+        // stand-in user (no id) keeps the last real one.
+        viewModelScope.launch {
+            _state.collect { s ->
+                val u = (s.step as? AuthStep.SignedIn)?.user ?: return@collect
+                if (u.id.isNotEmpty()) app.renzoshiori.client.ShioriRuntime.app.offline.setOwner(u.username)
+            }
+        }
+
         // A refused refresh means the session really is over. Land on the login
         // screen rather than leaving the user on an empty library with no
         // explanation. Collected here, not in a composable, so it survives the
@@ -427,6 +436,7 @@ class AuthViewModel : ViewModel() {
         viewModelScope.launch {
             runCatching { currentApi?.logout() }
             tokenStore.clearSession()
+            app.renzoshiori.client.ShioriRuntime.app.offline.setOwner(null)
             _passwordFlow.value = PasswordFlowState()
             if (serverUrl == null) {
                 _state.value = AuthUiState(step = AuthStep.Connect)
@@ -449,6 +459,7 @@ class AuthViewModel : ViewModel() {
         viewModelScope.launch {
             runCatching { currentApi?.logout() }
             tokenStore.clearSession()
+            app.renzoshiori.client.ShioriRuntime.app.offline.setOwner(null)
             _passwordFlow.value = PasswordFlowState()
             _state.value = AuthUiState(step = AuthStep.Connect)
         }

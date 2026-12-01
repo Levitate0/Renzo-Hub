@@ -162,7 +162,7 @@ object RenzoOfflineWiring {
 }
 
 /** Read side for the anime half. */
-fun renzoOfflineLibrary(store: HubOfflineFiles) = OfflineLibrary(store, HubTarget.Renzo)
+fun renzoOfflineLibrary(store: HubOfflineFiles, owner: () -> String?) = OfflineLibrary(store, HubTarget.Renzo, owner)
 
 /**
  * Queue episodes of one title for download.
@@ -174,6 +174,8 @@ fun enqueueEpisodes(
     detail: TitleDetail,
     episodes: List<Int>,
     baseUrl: String,
+    /** Lower-cased username of the signed-in account; see OfflineItem.owners. */
+    owner: String?,
 ) {
     if (episodes.isEmpty()) return
     val items = episodes.map { ep ->
@@ -193,6 +195,7 @@ fun enqueueEpisodes(
             parentDescription = detail.description,
             coverUrl = detail.poster,
             items = items,
+            owner = owner,
         ),
     )
     HubDownloads.start()

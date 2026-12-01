@@ -118,6 +118,14 @@ class DownloadEngine(
             if (existing?.complete != true) {
                 // One bad item must not abort the rest of the batch.
                 runCatching { downloadItem(job, item, source, i, total) }
+            } else if (job.owner != null && existing.owners.isNotEmpty() && job.owner !in existing.owners) {
+                // Saved already by another account on this device: share the files.
+                writeLock.withLock {
+                    store.updateManifest { m ->
+                        val cur = m.items[key] ?: return@updateManifest m
+                        m.copy(items = m.items + (key to cur.copy(owners = cur.owners + job.owner)))
+                    }
+                }
             }
             DownloadBus.itemFinished()
         }
@@ -210,6 +218,7 @@ class DownloadEngine(
             bytes = sizes.sum(),
             savedAt = System.currentTimeMillis(),
             complete = true,
+            owners = setOfNotNull(job.owner),
         )
         writeLock.withLock {
             store.updateManifest { m ->

@@ -122,6 +122,11 @@ class Repo(val client: ApiClient) {
         client.raw("/api/titles/$id/download/$ep$q", "POST")
     }
 
+    /** Delete this account's downloaded file for one episode (review finding 46). */
+    suspend fun deleteDownload(id: Int, ep: Int) {
+        client.raw("/api/titles/$id/download/$ep", "DELETE")
+    }
+
     /** Hero "Auto: on/off" — applies to every season of the series. */
     suspend fun setAuto(id: Int, enabled: Boolean): AutoResult {
         val body = buildJsonObject { put("enabled", enabled) }

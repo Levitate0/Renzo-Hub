@@ -1212,6 +1212,7 @@ class SeriesDetailViewModel(
                     parentId = seriesId,
                     parentTitle = _state.value.title,
                     items = queued,
+                    owner = offline.owner(),
                 ),
             )
             top.levitatemedia.renzo.hub.core.offline.HubDownloads.start()

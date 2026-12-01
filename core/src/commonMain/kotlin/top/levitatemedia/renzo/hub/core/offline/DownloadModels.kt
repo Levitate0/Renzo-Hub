@@ -38,4 +38,6 @@ data class DownloadJob(
     /** Source URL for the cover, fetched once per parent. */
     val coverUrl: String? = null,
     val items: List<PendingItem>,
+    /** Lower-cased username of the account that queued it; see [OfflineItem.owners]. */
+    val owner: String? = null,
 )

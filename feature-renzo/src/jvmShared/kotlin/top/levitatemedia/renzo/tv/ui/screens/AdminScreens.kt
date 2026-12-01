@@ -223,7 +223,11 @@ fun UsersScreen(app: AppServices, onClose: () -> Unit) {
                                 } catch (e: Exception) { msg = e.message }
                             }
                         }
-                        SmallButton("Delete", destructive = true) {
+                        // Deletes their library, lists and downloaded videos: the
+                        // web asks first (window.confirm), so this asks for a second press.
+                        var confirm by remember(u.id) { mutableStateOf(false) }
+                        SmallButton(if (confirm) "Press again: delete ${u.username} and their videos" else "Delete", destructive = true) {
+                            if (!confirm) { confirm = true; return@SmallButton }
                             scope.launch {
                                 try { app.repo.deleteUser(u.id); reload++ } catch (e: Exception) { msg = e.message }
                             }
