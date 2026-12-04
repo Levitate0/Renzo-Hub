@@ -34,7 +34,7 @@ Each release also carries a `SHA256SUMS` file.
 **Manga (Renzo Shiori)**
 
 - Library with filters, categories and collections (drag to reorder), 18+
-  filter, and Add Series (Manager and up) across your server's sources.
+  filter, and Add Series (every account, to its own library) across your server's sources.
 - Reader with paged (left-to-right, right-to-left, double page) and
   continuous modes (webtoon, long strip, vertical), per-series mode memory,
   page scale and fit, rebindable keyboard shortcuts, and slicing for very

@@ -39,7 +39,7 @@ data class LibraryUiState(
      * Shared with the screens that hang off this ViewModel.
      */
     val canManage: Boolean = false,
-    /** Manager+ — gates Add Series (POST /api/serie is RequireUserLevel(Manager)); hidden below that. */
+    /** Every account may add (POST /api/serie is RequireUserLevel(User)); the server keeps it to their own library. */
     val canAddSeries: Boolean = false,
     val favoriteLists: List<FavoriteListDto> = emptyList(),
     /**
@@ -164,7 +164,7 @@ class LibraryViewModel : ViewModel() {
             runCatching { app.network.currentApi()?.me() }.getOrNull()?.let { me ->
                 _state.value = _state.value.copy(
                     canOwner = me.level >= UserLevel.OWNER,
-                    canAddSeries = me.level >= UserLevel.MANAGER,
+                    canAddSeries = true,
                     canManage = me.level >= UserLevel.MANAGER,
                 )
             }
