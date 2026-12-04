@@ -102,6 +102,10 @@ import app.renzoshiori.client.ui.tv.rememberFocusState
 import app.renzoshiori.client.ui.tv.tvClickable
 import app.renzoshiori.client.ui.tv.tvContentColor
 import app.renzoshiori.client.ui.util.AdultFilter
+import app.renzoshiori.client.ui.util.BrowseDefaults
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import app.renzoshiori.client.data.network.OnboardingPrefsApi
 import app.renzoshiori.client.ui.util.rememberHideAdult
 import app.renzoshiori.client.ui.util.screenHeightDp
 import app.renzoshiori.client.ui.util.screenWidthDp
@@ -217,12 +221,55 @@ fun BrowseScreen(
         runCatching { api?.latestGenres() }.getOrNull()?.let { genresData = it }
     }
 
-    val activeTagCount = selectedGenres.size + excludedGenres.size
+    // With 18+ hidden, adult tags drop out of the filter (page.tsx activeIncluded):
+    // an included one only matches titles that are then hidden. The lists keep
+    // them, so showing 18+ again restores them.
+    val activeIncluded = if (hideAdult) selectedGenres.filter { !AdultFilter.isAdultTag(it) } else selectedGenres.toList()
+    val activeExcluded = if (hideAdult) excludedGenres.filter { !AdultFilter.isAdultTag(it) } else excludedGenres.toList()
+    val activeTagCount = activeIncluded.size + activeExcluded.size
+
+    // Saved default filters (browseDefaults in the preferences blob, shared with
+    // the web): a freshly opened Browse starts from them; the tag filter saves
+    // or restores them.
+    val prefsApi = remember { renzoApp.network.currentServiceOf<OnboardingPrefsApi>() }
+    var savedDefaults by remember { mutableStateOf<BrowseDefaults?>(null) }
+    var defaultsNote by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    fun applyDefaults(d: BrowseDefaults?) {
+        selectedSourceId = d?.sourceId ?: "__ALL__"
+        selectedGenres.clear(); selectedGenres.addAll(d?.genres.orEmpty())
+        excludedGenres.clear(); excludedGenres.addAll(d?.excludeGenres.orEmpty())
+    }
+    LaunchedEffect(Unit) {
+        val d = BrowseDefaults.parse(runCatching { prefsApi?.me()?.preferences }.getOrNull())
+        savedDefaults = d
+        // Only onto an untouched filter: never undo a pick made while this loaded.
+        if (d != null && selectedSourceId == "__ALL__" && selectedGenres.isEmpty() && excludedGenres.isEmpty()) applyDefaults(d)
+    }
+    val current = BrowseDefaults(selectedSourceId.takeIf { it != "__ALL__" }, selectedGenres.toList(), excludedGenres.toList())
+    val sameAsDefaults = (savedDefaults?.sourceId == current.sourceId) &&
+        savedDefaults?.genres.orEmpty().sorted() == current.genres.sorted() &&
+        savedDefaults?.excludeGenres.orEmpty().sorted() == current.excludeGenres.sorted()
+    val defaultsActions = DefaultsActions(
+        canRestore = savedDefaults != null && !sameAsDefaults,
+        saveLabel = if (sameAsDefaults) null else if (current.isEmpty) "Clear default" else "Save as default",
+        note = defaultsNote,
+        onRestore = { applyDefaults(savedDefaults) },
+        onSave = {
+            scope.launch {
+                defaultsNote = runCatching { prefsApi!!.updateMe(BrowseDefaults.updateBody(current)) }
+                    .fold(
+                        { savedDefaults = current.takeUnless { it.isEmpty }; if (current.isEmpty) "Default cleared" else "Saved as default" },
+                        { "Could not save the default" },
+                    )
+            }
+        },
+    )
 
     // "+" and "-" sides kept apart: moving a tag from included to excluded must
     // read as a different filter and reset paging, not as the same one.
-    val genreSignature = selectedGenres.sorted().joinToString("|") +
-        "!" + excludedGenres.sorted().joinToString("|")
+    val genreSignature = activeIncluded.sorted().joinToString("|") +
+        "!" + activeExcluded.sorted().joinToString("|")
 
     // Reset pagination when filters change.
     LaunchedEffect(searchTerm, selectedSourceId, genreSignature) {
@@ -248,8 +295,8 @@ fun BrowseScreen(
                 count = ITEMS_PER_PAGE,
                 sourceId = selectedSourceId.takeIf { it != "__ALL__" },
                 keyword = searchTerm.ifBlank { null },
-                genre = selectedGenres.toList().takeIf { it.isNotEmpty() },
-                excludeGenre = excludedGenres.toList().takeIf { it.isNotEmpty() },
+                genre = activeIncluded.takeIf { it.isNotEmpty() },
+                excludeGenre = activeExcluded.takeIf { it.isNotEmpty() },
             )
         }
             .onSuccess { page ->
@@ -462,12 +509,12 @@ fun BrowseScreen(
                         // three of them are exclusions.
                         when {
                             activeTagCount == 0 -> "Tags"
-                            activeTagCount == 1 && selectedGenres.size == 1 -> "Tag: ${selectedGenres[0]}"
-                            activeTagCount == 1 -> "Not: ${excludedGenres[0]}"
-                            selectedGenres.isNotEmpty() && excludedGenres.isNotEmpty() ->
-                                "Tags · ${selectedGenres.size} \u2212${excludedGenres.size}"
-                            selectedGenres.isNotEmpty() -> "Tags · ${selectedGenres.size}"
-                            else -> "Not · ${excludedGenres.size}"
+                            activeTagCount == 1 && activeIncluded.size == 1 -> "Tag: ${activeIncluded[0]}"
+                            activeTagCount == 1 -> "Not: ${activeExcluded[0]}"
+                            activeIncluded.isNotEmpty() && activeExcluded.isNotEmpty() ->
+                                "Tags · ${activeIncluded.size} \u2212${activeExcluded.size}"
+                            activeIncluded.isNotEmpty() -> "Tags · ${activeIncluded.size}"
+                            else -> "Not · ${activeExcluded.size}"
                         },
                         style = MaterialTheme.typography.labelMedium,
                         color = RenzoColors.Foreground,
@@ -519,6 +566,7 @@ fun BrowseScreen(
                                 hideAdult = hideAdult,
                                 selected = selectedGenres,
                                 excluded = excludedGenres,
+                                defaults = defaultsActions,
                                 listMaxHeight = 288.dp,
                             )
                         }
@@ -537,7 +585,7 @@ fun BrowseScreen(
                     .horizontalScroll(rememberScrollState())
                     .padding(horizontal = 8.dp, vertical = 4.dp),
             ) {
-                selectedGenres.toList().forEach { name ->
+                activeIncluded.forEach { name ->
                     // On TV the whole chip is one target that removes the tag —
                     // a 14dp close glyph is not something a D-pad can aim at.
                     val chipFocus = rememberFocusState()
@@ -580,7 +628,7 @@ fun BrowseScreen(
                         )
                     }
                 }
-                excludedGenres.toList().forEach { name ->
+                activeExcluded.forEach { name ->
                     // Same chip, red-tinted and struck through — a chip row that
                     // only listed names would make "Romance" and "not Romance"
                     // identical.
@@ -785,6 +833,7 @@ fun BrowseScreen(
             hideAdult = hideAdult,
             selected = selectedGenres,
             excluded = excludedGenres,
+            defaults = defaultsActions,
             onDismiss = { tagPopoverOpen = false },
         )
     }
@@ -994,6 +1043,7 @@ private fun TagFilterDialog(
     hideAdult: Boolean,
     selected: MutableList<String>,
     excluded: MutableList<String>,
+    defaults: DefaultsActions,
     onDismiss: () -> Unit,
 ) {
     ScrimDialog(onDismiss = onDismiss) {
@@ -1013,6 +1063,7 @@ private fun TagFilterDialog(
                 hideAdult = hideAdult,
                 selected = selected,
                 excluded = excluded,
+                defaults = defaults,
                 listMaxHeight = 380.dp,
             )
         }
@@ -1030,6 +1081,7 @@ private fun TagFilterBody(
     hideAdult: Boolean,
     selected: MutableList<String>,
     excluded: MutableList<String>,
+    defaults: DefaultsActions,
     /** max-h-72 (288dp) in the desktop popover; taller in the dialog. */
     listMaxHeight: Dp,
 ) {
@@ -1213,45 +1265,57 @@ private fun TagFilterBody(
         }
     }
 
-    if (selected.isNotEmpty()) {
-        HorizontalDivider(color = RenzoColors.Border.copy(alpha = 0.6f))
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
-        ) {
-            Text(
-                "${selected.size} selected",
-                style = MaterialTheme.typography.labelSmall,
-                color = RenzoColors.MutedForeground,
-                modifier = Modifier.weight(1f),
-            )
-            val clearAllFocus = rememberFocusState()
-            Text(
-                "Clear all",
-                style = MaterialTheme.typography.labelMedium,
-                color = if (isTv && clearAllFocus.focused) {
-                    RenzoColors.Primary
-                } else {
-                    RenzoColors.MutedForeground
-                },
-                modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
-                    .then(
-                        if (isTv) {
-                            Modifier
-                                .focusRing(clearAllFocus.focused, 6.dp)
-                                .tvClickable(
-                                    onFocused = clearAllFocus::set,
-                                    onClick = { selected.clear() },
-                                )
-                        } else {
-                            Modifier.clickable { selected.clear() }
-                        },
-                    )
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-            )
-        }
+    // page.tsx popover footer: counts, then Use default / Save as default / Clear all.
+    val shownIn = if (hideAdult) selected.count { !AdultFilter.isAdultTag(it) } else selected.size
+    val shownEx = if (hideAdult) excluded.count { !AdultFilter.isAdultTag(it) } else excluded.size
+    HorizontalDivider(color = RenzoColors.Border.copy(alpha = 0.6f))
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+    ) {
+        Text(
+            defaults.note ?: listOfNotNull(
+                "$shownIn included".takeIf { shownIn > 0 },
+                "$shownEx excluded".takeIf { shownEx > 0 },
+            ).joinToString(" · "),
+            style = MaterialTheme.typography.labelSmall,
+            color = RenzoColors.MutedForeground,
+            modifier = Modifier.weight(1f),
+        )
+        if (defaults.canRestore) FooterAction("Use default", defaults.onRestore)
+        defaults.saveLabel?.let { FooterAction(it, defaults.onSave) }
+        if (shownIn + shownEx > 0) FooterAction("Clear all") { selected.clear(); excluded.clear() }
     }
+}
+
+/** Save / restore of the saved default filters, handed to the tag filter footer. */
+private class DefaultsActions(
+    val canRestore: Boolean,
+    val saveLabel: String?,
+    val note: String?,
+    val onRestore: () -> Unit,
+    val onSave: () -> Unit,
+)
+
+@Composable
+private fun FooterAction(label: String, onClick: () -> Unit) {
+    val isTv = LocalIsTv.current
+    val focus = rememberFocusState()
+    Text(
+        label,
+        style = MaterialTheme.typography.labelMedium,
+        color = if (isTv && focus.focused) RenzoColors.Primary else RenzoColors.MutedForeground,
+        modifier = Modifier
+            .clip(RoundedCornerShape(6.dp))
+            .then(
+                if (isTv) {
+                    Modifier.focusRing(focus.focused, 6.dp).tvClickable(onFocused = focus::set, onClick = onClick)
+                } else {
+                    Modifier.clickable(onClick = onClick)
+                },
+            )
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+    )
 }
 
 // ---------------------------------------------------------------------------
