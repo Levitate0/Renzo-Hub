@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Audiotrack
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ClosedCaption
@@ -282,6 +283,8 @@ private fun PlayerContent(
     var scrubMs by remember { mutableStateOf<Long?>(null) }
 
     var controlsVisible by remember { mutableStateOf(true) }
+    // Last double-tap seek: direction + a counter so repeats restart the badge.
+    var tapSeek by remember { mutableStateOf<Pair<Boolean, Int>?>(null) }
     var pokeCount by remember { mutableStateOf(0) }               // resets the 4s auto-hide timer
 
     var upNextEp by remember { mutableStateOf<Int?>(null) }
@@ -708,15 +711,36 @@ private fun PlayerContent(
             // reach the hide branch. Seen first in the Initial pass so a child
             // can't hide the wake-up. PlayerView is not in the way: useController
             // = false makes it non-clickable, so it never claims the touch.
+            // Double tap on bare video seeks 10s: left half back, right half
+            // forward (phones; YouTube-style). A first tap on a hidden overlay
+            // therefore waits out the double-tap timeout before showing it, so
+            // the second tap can't land on a button the first one revealed.
             .pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                     val wasVisible = controlsVisible
-                    poke()
-                    val up = waitForUpOrCancellation() ?: return@awaitEachGesture
-                    if (!wasVisible) return@awaitEachGesture
-                    if ((up.position - down.position).getDistance() > viewConfiguration.touchSlop) return@awaitEachGesture
-                    if (menu != null) menu = null else controlsVisible = false
+                    if (wasVisible) poke()
+                    val up = waitForUpOrCancellation()
+                    if (up == null || (up.position - down.position).getDistance() > viewConfiguration.touchSlop) {
+                        if (!wasVisible) poke() // a drag or a button press still wakes it
+                        return@awaitEachGesture
+                    }
+                    val down2 = withTimeoutOrNull(viewConfiguration.doubleTapTimeoutMillis) {
+                        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    }
+                    if (down2 == null) {
+                        when {
+                            !wasVisible -> poke()
+                            menu != null -> menu = null
+                            else -> controlsVisible = false
+                        }
+                        return@awaitEachGesture
+                    }
+                    val up2 = waitForUpOrCancellation() ?: return@awaitEachGesture
+                    if (player == null || fatalError != null || resolving || upNextEp != null) return@awaitEachGesture
+                    val forward = up2.position.x > size.width / 2
+                    seekBy(if (forward) 10_000 else -10_000)
+                    tapSeek = forward to (tapSeek?.second ?: 0) + 1
                 }
             }
             .focusable(),
@@ -758,6 +782,20 @@ private fun PlayerContent(
             )
             resolving -> ResolvingPane(titleName = titleName, ep = ep)
             else -> {
+                tapSeek?.let { (forward, n) ->
+                    LaunchedEffect(n) { delay(700); tapSeek = null }
+                    Text(
+                        if (forward) "+10s ››" else "‹‹ −10s",
+                        color = RenzoColors.Foreground,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier
+                            .align(if (forward) Alignment.CenterEnd else Alignment.CenterStart)
+                            .padding(horizontal = 56.dp)
+                            .background(RenzoColors.OverlayBlack, RoundedCornerShape(999.dp))
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                    )
+                }
                 if (controlsVisible) {
                     // Top: title context over a soft scrim.
                     Column(
@@ -769,6 +807,16 @@ private fun PlayerContent(
                             )
                             .padding(horizontal = 40.dp, vertical = 26.dp),
                     ) {
+                        // Phones have no remote Back key in reach mid-video.
+                        if (!app.isTv) {
+                            ControlButton(
+                                icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                                contentDesc = "Back",
+                                onClick = onExit,
+                                diameter = 40.dp,
+                                modifier = Modifier.padding(bottom = 10.dp),
+                            )
+                        }
                         Text(
                             "$titleName · E$ep",
                             color = RenzoColors.Foreground,
