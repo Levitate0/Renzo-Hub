@@ -469,3 +469,11 @@ object ContentLevel {
     const val SHOWN = "hentai"
     fun allows(level: String, tags: List<String>): Boolean = tags.isEmpty() || level != HIDDEN
 }
+
+/** GET /api/discover/search-query: the AniList search the device sends itself. */
+@Serializable
+data class SearchQuerySpec(
+    val endpoint: String,
+    val query: String,
+    val variables: kotlinx.serialization.json.JsonObject = kotlinx.serialization.json.JsonObject(emptyMap()),
+)

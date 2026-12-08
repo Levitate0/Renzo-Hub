@@ -7,6 +7,8 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
 
 /**
  * Typed endpoint surface. One suspend function per server route the TV client
@@ -63,9 +65,59 @@ class Repo(val client: ApiClient) {
     suspend fun trending(): List<CardItem> = client.get("/api/discover/trending")
     suspend fun recommended(): List<CardItem> = client.get("/api/discover/recommended")
     suspend fun newSeason(): List<CardItem> = client.get("/api/discover/new-season")
+    /**
+     * Search from the device (web lib/search.ts). AniList allows 30 requests a
+     * minute per IP, and the server's IP is shared by every user and its own
+     * background work, so typing failed with "AniList is rate-limiting". The
+     * device sends the server's own query to AniList (this device's quota) and
+     * the server only ranks and groups the page. Any failure on the direct
+     * path falls back to the server search.
+     */
     suspend fun search(q: String, type: String? = null): List<CardItem> {
-        val t = if (type != null) "&type=$type" else ""
-        return client.get("/api/discover/search?q=" + java.net.URLEncoder.encode(q, "UTF-8") + t)
+        val t = type ?: ""
+        val media = try { anilistPage(q, t) } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            null
+        }
+        if (media == null) {
+            val tq = if (type != null) "&type=$type" else ""
+            return client.get("/api/discover/search?q=" + java.net.URLEncoder.encode(q, "UTF-8") + tq)
+        }
+        val body = buildJsonObject {
+            put("q", q); put("type", t); put("media", media)
+        }
+        return client.post("/api/discover/search-results", body.toString())
+    }
+
+    private val searchSpecs = java.util.concurrent.ConcurrentHashMap<String, SearchQuerySpec>()
+
+    private suspend fun anilistPage(q: String, type: String): kotlinx.serialization.json.JsonArray {
+        val spec = searchSpecs[type]
+            ?: client.get<SearchQuerySpec>("/api/discover/search-query?type=$type").also { searchSpecs[type] = it }
+        require(spec.endpoint.startsWith("https://")) { "bad search endpoint" }
+        val payload = buildJsonObject {
+            put("query", spec.query)
+            put("variables", kotlinx.serialization.json.JsonObject(spec.variables + ("search" to JsonPrimitive(q))))
+        }
+        // A plain request: no session cookie is added to it, and the client's
+        // credential guard strips one from anything that isn't the user's server.
+        val req = okhttp3.Request.Builder().url(spec.endpoint)
+            .header("Accept", "application/json")
+            .post(payload.toString().toRequestBody("application/json".toMediaType()))
+            .build()
+        val text = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            client.http.newCall(req).execute().use { res ->
+                if (!res.isSuccessful) throw ApiError(res.code, "AniList ${res.code}")
+                res.body?.string() ?: ""
+            }
+        }
+        val media = client.json.parseToJsonElement(text).jsonObject["data"]?.jsonObject
+            ?.get("Page")?.jsonObject?.get("media") as? kotlinx.serialization.json.JsonArray
+            ?: throw ApiError(0, "AniList: no results page")
+        // Only what ranking and the cards use, so the post stays small.
+        return kotlinx.serialization.json.JsonArray(media.map { m ->
+            kotlinx.serialization.json.JsonObject(m.jsonObject - setOf("description", "bannerImage", "nextAiringEpisode"))
+        })
     }
     suspend fun resolveMal(malId: Int): Int = client.get<ResolveResponse>("/api/titles/resolve?mal=$malId").id
 
