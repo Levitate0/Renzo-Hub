@@ -881,6 +881,12 @@ private fun FavoritesDialog(
         onDismiss = onDismiss,
         body = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                // The web's `max-h-[50vh] overflow-y-auto`: only the list scrolls,
+                // so the creator below stays in view however many collections there are.
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.heightIn(max = windowHeight() * 0.45f).verticalScroll(rememberScrollState()),
+                ) {
                 if (topLevel.isEmpty()) {
                     Text(
                         "No collections yet — create your first one below (e.g. “Manhwa”).",
@@ -931,6 +937,7 @@ private fun FavoritesDialog(
                             }
                         }
                     }
+                }
                 }
                 HorizontalDivider(color = Border40, modifier = Modifier.padding(vertical = 8.dp))
                 Row(

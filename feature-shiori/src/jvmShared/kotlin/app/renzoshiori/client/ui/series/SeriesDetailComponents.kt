@@ -37,6 +37,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.unit.sp
 import app.renzoshiori.client.ui.theme.RenzoColors
 import app.renzoshiori.client.ui.tv.LocalIsTv
@@ -310,6 +315,9 @@ fun RenzoDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        // The web's `w-[95vw] max-w-lg`: Material's default width left phone rows cramped.
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+        modifier = Modifier.fillMaxWidth(0.95f).widthIn(max = 512.dp),
         containerColor = RenzoColors.Card,
         shape = MaterialTheme.shapes.large,
         title = {
@@ -324,7 +332,7 @@ fun RenzoDialog(
         },
         text = {
             Column(
-                Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
+                Modifier.heightIn(max = windowHeight() * 0.7f).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (description != null) {
@@ -338,6 +346,10 @@ fun RenzoDialog(
         },
     )
 }
+
+/** The window's height, for the web's `vh` limits. */
+@Composable
+fun windowHeight(): Dp = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
 
 /** The web's `variant="outline"` dialog button. */
 @Composable
