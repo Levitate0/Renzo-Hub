@@ -360,9 +360,11 @@ private fun Captions(p: VlcVideoPlayer, cues: List<Cue>, raised: Boolean, modifi
         // clamp(15px, 2.5vw, 26px)
         val size = (maxWidth.value * 0.025f).coerceIn(15f, 26f).sp
         Column(Modifier.align(Alignment.BottomCenter), horizontalAlignment = Alignment.CenterHorizontally) {
-            active.flatMap { it.text.split('\n') }.forEach { line ->
+            // Styled as a whole cue first: a tag can span lines (<b>line 1\nline 2</b>),
+            // and splitting before parsing left every later line unstyled.
+            active.flatMap { cueLines(cueText(it.text)) }.forEach { line ->
                 Text(
-                    cueText(line),
+                    line,
                     color = Color.White,
                     fontSize = size,
                     lineHeight = size * 1.35f,
@@ -375,6 +377,18 @@ private fun Captions(p: VlcVideoPlayer, cues: List<Cue>, raised: Boolean, modifi
                 )
             }
         }
+    }
+}
+
+/** [styled] split at its line breaks, each line keeping its styles. */
+internal fun cueLines(styled: AnnotatedString): List<AnnotatedString> {
+    val out = ArrayList<AnnotatedString>()
+    var start = 0
+    while (true) {
+        val nl = styled.text.indexOf('\n', start)
+        out += styled.subSequence(start, if (nl < 0) styled.length else nl)
+        if (nl < 0) return out
+        start = nl + 1
     }
 }
 
