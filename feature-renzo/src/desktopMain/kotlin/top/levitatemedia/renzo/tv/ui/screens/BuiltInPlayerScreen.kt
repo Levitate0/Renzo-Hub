@@ -130,6 +130,9 @@ internal fun BuiltInPlayerScreen(
     onUseExternal: () -> Unit,
 ) {
     val session = remember(titleId) { TitleSession() }
+    // Outlives each episode page, so "mark watched" still finishes after the
+    // countdown has already moved on to the next episode.
+    val titleScope = rememberCoroutineScope()
     LaunchedEffect(titleId) {
         runCatching { app.repo.title(titleId) }.getOrNull()?.let { d ->
             session.detail = d
@@ -155,6 +158,7 @@ internal fun BuiltInPlayerScreen(
         EpisodePage(
             app = app,
             session = session,
+            titleScope = titleScope,
             titleId = titleId,
             ep = ep,
             titleName = titleName,
@@ -184,6 +188,7 @@ internal fun BuiltInPlayerScreen(
 private fun EpisodePage(
     app: AppServices,
     session: TitleSession,
+    titleScope: kotlinx.coroutines.CoroutineScope,
     titleId: Int,
     ep: Int,
     titleName: String,
@@ -382,21 +387,23 @@ private fun EpisodePage(
                 app.prefs.clearResumePosition(resumeKey)
                 session.resume = session.resume - ep.toString()
                 session.watchedThrough = maxOf(session.watchedThrough, ep)
-                // Cancellation rethrown (runCatching swallowed it, finding 119);
-                // a mark that couldn't reach the server is queued (59).
-                val serverNext = try {
-                    app.repo.markWatched(titleId, ep).upNext
-                } catch (e: kotlinx.coroutines.CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    if (e is java.io.IOException) app.prefs.queueWatched(titleId, ep)
-                    null
+                // The web's onEnded: the next episode is the one after THIS one, from
+                // the title's own list, and the countdown starts at once. "Mark
+                // watched" scrobbles to the trackers before it answers, which can
+                // take a while, so it runs on the title's scope and is never waited
+                // on (a mark that can't reach the server is queued, finding 59).
+                titleScope.launch {
+                    try {
+                        app.repo.markWatched(titleId, ep)
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        if (e is java.io.IOException) app.prefs.queueWatched(titleId, ep)
+                    }
                 }
                 val d = session.detail
-                val next = serverNext ?: d?.episodeList?.firstOrNull { it.number == ep + 1 }
+                val next = d?.episodeList?.firstOrNull { it.number == ep + 1 }
                     ?.takeIf { d.type != "movie" && !isUnaired(it, d, todayIso) }?.number
-                // Skip countdown goes once /watched has answered. This screen's
-                // scope ends with the episode, and that would cancel the call.
                 if (next != null && autoplay) {
                     if (skipCountdown) {
                         onSwitchEpisode(next)
