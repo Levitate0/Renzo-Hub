@@ -317,7 +317,7 @@ fun RenzoDialog(
         onDismissRequest = onDismiss,
         // The web's `w-[95vw] max-w-lg`: Material's default width left phone rows cramped.
         properties = DialogProperties(usePlatformDefaultWidth = false),
-        modifier = Modifier.fillMaxWidth(0.95f).widthIn(max = 512.dp),
+        modifier = Modifier.widthIn(max = 512.dp).fillMaxWidth(0.95f),
         containerColor = RenzoColors.Card,
         shape = MaterialTheme.shapes.large,
         title = {
