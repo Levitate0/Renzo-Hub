@@ -52,7 +52,6 @@ private val CAT_LABELS = linkedMapOf(
 /** Discover tab, loaded concurrently like the web's three row queries. */
 @Composable
 fun HomeScreen(app: AppServices, onOpen: (CardItem) -> Unit) {
-    var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var partialFail by remember { mutableStateOf(false) }
     var trending by remember { mutableStateOf<List<CardItem>>(emptyList()) }
@@ -69,28 +68,25 @@ fun HomeScreen(app: AppServices, onOpen: (CardItem) -> Unit) {
     var malNote by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
+    // Rows still on their way. Each row shows as soon as its own call returns
+    // (the web's three independent queries): one slow row used to hold all
+    // three on skeletons until the last answered.
+    val pending = remember { androidx.compose.runtime.mutableStateListOf("trending", "newSeason", "recommended") }
     LaunchedEffect(retryKey) {
-        loading = true
         error = null
         partialFail = false
+        pending.clear(); pending.addAll(listOf("trending", "newSeason", "recommended"))
         coroutineScope {
-            val t = async { attempt { app.repo.trending() } }
-            val n = async { attempt { app.repo.newSeason() } }
-            val r = async { attempt { app.repo.recommended() } }
-            val rt = t.await()
-            val rn = n.await()
-            val rr = r.await()
-            trending = rt.getOrDefault(emptyList())
-            newSeason = rn.getOrDefault(emptyList())
-            recommended = rr.getOrDefault(emptyList())
-            val results = listOf(rt, rn, rr)
+            val t = async { attempt { app.repo.trending() }.also { trending = it.getOrDefault(emptyList()); pending.remove("trending") } }
+            val n = async { attempt { app.repo.newSeason() }.also { newSeason = it.getOrDefault(emptyList()); pending.remove("newSeason") } }
+            val r = async { attempt { app.repo.recommended() }.also { recommended = it.getOrDefault(emptyList()); pending.remove("recommended") } }
+            val results = listOf(t.await(), n.await(), r.await())
             if (results.all { it.isFailure }) {
-                error = homeErrorMessage(rt.exceptionOrNull())
+                error = homeErrorMessage(results[0].exceptionOrNull())
             } else {
                 partialFail = results.any { it.isFailure }
             }
         }
-        loading = false
     }
 
     // Card open handler: MAL fallback cards (AniList down) resolve first.
@@ -134,7 +130,7 @@ fun HomeScreen(app: AppServices, onOpen: (CardItem) -> Unit) {
             MediaGrid(
                 items = rows[cat] ?: emptyList(),
                 onOpen = open,
-                loading = loading,
+                loading = cat in pending,
                 empty = "Nothing here yet.",
             )
         }
@@ -173,7 +169,7 @@ fun HomeScreen(app: AppServices, onOpen: (CardItem) -> Unit) {
                     items = rows[key] ?: emptyList(),
                     onOpen = open,
                     onMore = { category = key },
-                    loading = loading,
+                    loading = key in pending,
                 )
             }
             Spacer(Modifier.height(16.dp))

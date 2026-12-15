@@ -155,6 +155,9 @@ class HubActivity : ComponentActivity() {
                         onBackToPicker = { target = null },
                     )
                 }
+                top.levitatemedia.renzo.hub.core.update.HubUpdatePrompt(
+                    remember { AndroidUpdater.forApp(applicationContext) },
+                )
             }
         }
     }

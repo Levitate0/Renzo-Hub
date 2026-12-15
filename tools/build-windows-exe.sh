@@ -81,6 +81,9 @@ echo "── 3/5 staging + launcher exe"
 rm -rf "$WORK/stage"
 mkdir -p "$WORK/stage"
 cp "$JAR" "$WORK/stage/RenzoHub.jar"
+# What the in-app updater compares: a release with a different JRE or libVLC
+# needs the full installer, anything else only patches RenzoHub.jar.
+echo "jdk$JDK_VER;vlc$VLC_VER" > "$WORK/stage/runtime.txt"
 cp -r "$WORK/jre" "$WORK/stage/jre"
 # A javaw.exe copy branded Renzo Hub, so Task Manager doesn't list the app as
 # "OpenJDK Platform binary". resedit edits PE resources in plain JS; both
@@ -152,6 +155,8 @@ sign "$WORK/RenzoHub-Setup.exe"
 
 echo "── 5/5 export"
 cp "$WORK/RenzoHub-Setup.exe" "$OUT_DIR/RenzoHub-Setup.exe"
+# Published too: in-app updates fetch the changed entries from it by range.
+cp "$WORK/stage/RenzoHub.jar" "$WORK/stage/runtime.txt" "$OUT_DIR/"
 (cd "$OUT_DIR" && sha256sum RenzoHub-Setup.exe > RenzoHub-Setup.exe.sha256)
 ls -la "$OUT_DIR/RenzoHub-Setup.exe"
 echo "done: $OUT_DIR/RenzoHub-Setup.exe"

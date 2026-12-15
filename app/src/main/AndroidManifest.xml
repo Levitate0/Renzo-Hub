@@ -22,6 +22,11 @@
          Play's policy on it doesn't apply. -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
+    <!-- In-app updates (AndroidUpdater): hands the downloaded release APK to the
+         system installer, which still asks the user. Sideloaded only — remove
+         for a Play build, where self-update is not allowed. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
     <!-- Package-visibility filtering (API 30+) makes resolveActivity return null
          for the speech recogniser without this, so TV voice search would find no
          handler and hide its microphone even on sets that have one. Added ahead
@@ -50,6 +55,17 @@
         android:dataExtractionRules="@xml/data_extraction_rules">
         <!-- network_security_config: cleartext stays allowed (LAN servers by
              IP have no cert); why, and what guards it, is written there. -->
+
+        <!-- Serves the downloaded update APK to the system installer. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.updates"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/update_paths" />
+        </provider>
 
         <activity
             android:name=".HubActivity"

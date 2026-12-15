@@ -36,6 +36,8 @@ kotlin {
                 implementation(compose.runtime)
                 implementation(compose.foundation)
                 implementation(compose.ui)
+                // The update prompt (update/HubUpdates.kt).
+                implementation(compose.material3)
                 api(libs.kotlinx.serialization.json)
                 api(libs.kotlinx.coroutines.core)
             }

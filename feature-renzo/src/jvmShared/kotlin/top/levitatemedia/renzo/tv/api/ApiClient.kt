@@ -52,6 +52,10 @@ class ApiClient(private val prefs: Prefs) {
         .addNetworkInterceptor(credentialGuard { isServerOrigin(it, prefs.serverUrl) })
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(75, TimeUnit.SECONDS)
+        // A dead HTTP/2 connection (sleep, network change) is found within
+        // seconds instead of after the 75s read timeout, so pages don't sit
+        // loading on it.
+        .pingInterval(15, TimeUnit.SECONDS)
         .followRedirects(true)
         .followSslRedirects(true)
         .build()

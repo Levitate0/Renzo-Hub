@@ -104,6 +104,7 @@ fun main() {
                     )
                 }
                 autoScroll.anchor.value?.let { AutoScrollAnchorBadge(it) }
+                top.levitatemedia.renzo.hub.core.update.HubUpdatePrompt(DesktopUpdater.installer)
             }
         }
     }

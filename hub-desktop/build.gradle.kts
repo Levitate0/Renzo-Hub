@@ -45,6 +45,22 @@ dependencies {
     implementation(libs.jna)
 }
 
+// The app's version, read from app/build.gradle.kts (the one place a release
+// bumps it), so the in-app updater knows what it is running.
+val appGradle = rootProject.file("app/build.gradle.kts")
+val hubVersionDir = layout.buildDirectory.dir("generated/hubVersion")
+val generateHubVersion by tasks.registering {
+    inputs.file(appGradle)
+    outputs.dir(hubVersionDir)
+    doLast {
+        val text = appGradle.readText()
+        val code = Regex("""versionCode = (\d+)""").find(text)!!.groupValues[1]
+        val name = Regex("""versionName = "([^"]+)"""").find(text)!!.groupValues[1]
+        hubVersionDir.get().file("hub-version.properties").asFile.writeText("code=$code\nname=$name\n")
+    }
+}
+sourceSets.main { resources.srcDir(generateHubVersion) }
+
 kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
