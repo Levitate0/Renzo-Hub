@@ -49,6 +49,9 @@ import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material.icons.filled.FilterList
+import app.renzoshiori.client.data.model.SeriesStatus
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -135,6 +138,12 @@ private fun browseCardSizeOf(value: String) =
  *  comfortably fits two screens' worth at 40, the web's own floor. */
 private const val ITEMS_PER_PAGE = 40
 
+// Statuses offered by the Browse status filter (page.tsx BROWSE_STATUSES; Disabled is library-only).
+private val BROWSE_STATUSES = listOf(
+    SeriesStatus.ONGOING, SeriesStatus.COMPLETED, SeriesStatus.PUBLISHING_FINISHED,
+    SeriesStatus.ON_HIATUS, SeriesStatus.CANCELLED, SeriesStatus.LICENSED, SeriesStatus.UNKNOWN,
+)
+
 /**
  * Browse — 1:1 port of RenzoFrontend src/app/cloud-latest/page.tsx: the source
  * picker + tag-filter popover + card-size ribbon, the cinematic spotlight hero
@@ -183,6 +192,9 @@ fun BrowseScreen(
     // list rather than signed onto selectedGenres: tag names are free text from
     // a source, so no prefix is safely not part of a real tag.
     val excludedGenres = remember { mutableStateListOf<String>() }
+    // Publication statuses hidden from the results (page.tsx hiddenStatuses).
+    val hiddenStatuses = remember { mutableStateListOf<Int>() }
+    var statusMenuOpen by remember { mutableStateOf(false) }
     // TV search draft — committed on the IME Search action (or a voice result)
     // rather than per keystroke, because every keystroke here is a live query
     // against every enabled source.
@@ -239,17 +251,19 @@ fun BrowseScreen(
         selectedSourceId = d?.sourceId ?: "__ALL__"
         selectedGenres.clear(); selectedGenres.addAll(d?.genres.orEmpty())
         excludedGenres.clear(); excludedGenres.addAll(d?.excludeGenres.orEmpty())
+        hiddenStatuses.clear(); hiddenStatuses.addAll(d?.excludeStatuses.orEmpty())
     }
     LaunchedEffect(Unit) {
         val d = BrowseDefaults.parse(runCatching { prefsApi?.me()?.preferences }.getOrNull())
         savedDefaults = d
         // Only onto an untouched filter: never undo a pick made while this loaded.
-        if (d != null && selectedSourceId == "__ALL__" && selectedGenres.isEmpty() && excludedGenres.isEmpty()) applyDefaults(d)
+        if (d != null && selectedSourceId == "__ALL__" && selectedGenres.isEmpty() && excludedGenres.isEmpty() && hiddenStatuses.isEmpty()) applyDefaults(d)
     }
-    val current = BrowseDefaults(selectedSourceId.takeIf { it != "__ALL__" }, selectedGenres.toList(), excludedGenres.toList())
+    val current = BrowseDefaults(selectedSourceId.takeIf { it != "__ALL__" }, selectedGenres.toList(), excludedGenres.toList(), hiddenStatuses.sorted())
     val sameAsDefaults = (savedDefaults?.sourceId == current.sourceId) &&
         savedDefaults?.genres.orEmpty().sorted() == current.genres.sorted() &&
-        savedDefaults?.excludeGenres.orEmpty().sorted() == current.excludeGenres.sorted()
+        savedDefaults?.excludeGenres.orEmpty().sorted() == current.excludeGenres.sorted() &&
+        savedDefaults?.excludeStatuses.orEmpty().sorted() == current.excludeStatuses
     val defaultsActions = DefaultsActions(
         canRestore = savedDefaults != null && !sameAsDefaults,
         saveLabel = if (sameAsDefaults) null else if (current.isEmpty) "Clear default" else "Save as default",
@@ -269,7 +283,8 @@ fun BrowseScreen(
     // "+" and "-" sides kept apart: moving a tag from included to excluded must
     // read as a different filter and reset paging, not as the same one.
     val genreSignature = activeIncluded.sorted().joinToString("|") +
-        "!" + activeExcluded.sorted().joinToString("|")
+        "!" + activeExcluded.sorted().joinToString("|") +
+        "#" + hiddenStatuses.sorted().joinToString(",")
 
     // Reset pagination when filters change.
     LaunchedEffect(searchTerm, selectedSourceId, genreSignature) {
@@ -297,6 +312,7 @@ fun BrowseScreen(
                 keyword = searchTerm.ifBlank { null },
                 genre = activeIncluded.takeIf { it.isNotEmpty() },
                 excludeGenre = activeExcluded.takeIf { it.isNotEmpty() },
+                excludeStatus = hiddenStatuses.toList().takeIf { it.isNotEmpty() },
             )
         }
             .onSuccess { page ->
@@ -467,6 +483,94 @@ fun BrowseScreen(
                     maxLines = 1,
                     modifier = Modifier.padding(start = 6.dp),
                 )
+            }
+
+            // Status filter (page.tsx Status menu): untick a status to hide it.
+            Box {
+                val statusFocus = rememberFocusState()
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .height(if (isTv) 40.dp else 32.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .border(1.dp, RenzoColors.Border, RoundedCornerShape(8.dp))
+                        .background(RenzoColors.Card)
+                        .then(
+                            if (isTv) {
+                                Modifier
+                                    .focusRing(statusFocus.focused, 8.dp)
+                                    .tvClickable(onFocused = statusFocus::set, onClick = { statusMenuOpen = true })
+                            } else {
+                                Modifier.clickable { statusMenuOpen = true }
+                            },
+                        )
+                        .padding(horizontal = 10.dp),
+                ) {
+                    Icon(Icons.Filled.FilterList, contentDescription = null, tint = RenzoColors.MutedForeground, modifier = Modifier.size(16.dp))
+                    Text(
+                        "Status",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = RenzoColors.Foreground,
+                        maxLines = 1,
+                        modifier = Modifier.padding(start = 6.dp),
+                    )
+                    if (hiddenStatuses.isNotEmpty()) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .padding(start = 6.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(RenzoColors.Primary)
+                                .padding(horizontal = 6.dp, vertical = 1.dp),
+                        ) {
+                            Text(
+                                "\u2212${hiddenStatuses.size}",
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.SemiBold),
+                                color = RenzoColors.PrimaryForeground,
+                            )
+                        }
+                    }
+                }
+                DropdownMenu(
+                    expanded = statusMenuOpen,
+                    onDismissRequest = { statusMenuOpen = false },
+                    containerColor = RenzoColors.Popover,
+                ) {
+                    Text(
+                        "Show statuses",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = RenzoColors.MutedForeground,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    )
+                    BROWSE_STATUSES.forEach { st ->
+                        val shown = st !in hiddenStatuses
+                        val d = getStatusDisplay(st)
+                        DropdownMenuItem(
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Filled.Check,
+                                    contentDescription = if (shown) "Shown" else "Hidden",
+                                    tint = if (shown) RenzoColors.Foreground else Color.Transparent,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            },
+                            text = {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(Modifier.size(8.dp).clip(RoundedCornerShape(50)).background(d.color))
+                                    Text(d.text, color = RenzoColors.Foreground, modifier = Modifier.padding(start = 8.dp))
+                                }
+                            },
+                            onClick = { if (shown) hiddenStatuses.add(st) else hiddenStatuses.remove(st) },
+                        )
+                    }
+                    if (hiddenStatuses.isNotEmpty()) {
+                        HorizontalDivider(color = RenzoColors.Border)
+                        DropdownMenuItem(
+                            text = { Text("Show all", color = RenzoColors.Foreground) },
+                            onClick = { hiddenStatuses.clear(); statusMenuOpen = false },
+                        )
+                    }
+                }
             }
 
             Spacer(Modifier.width(4.dp))

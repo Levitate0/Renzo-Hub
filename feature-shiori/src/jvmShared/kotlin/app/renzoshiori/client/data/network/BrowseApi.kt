@@ -38,6 +38,8 @@ interface BrowseApi {
         @Query("keyword") keyword: String? = null,
         @Query("genre") genre: List<String>? = null,
         @Query("excludeGenre") excludeGenre: List<String>? = null,
+        /** SeriesStatus values to hide (Shiori 1.6.x+; older servers ignore it). */
+        @Query("excludeStatus") excludeStatus: List<Int>? = null,
     ): List<LatestSeriesRowDto>
 
     /** Distinct tags in the cached catalogue, with counts (tag filter popover). */

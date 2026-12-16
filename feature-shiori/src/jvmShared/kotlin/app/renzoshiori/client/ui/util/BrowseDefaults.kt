@@ -8,13 +8,20 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
 
 /**
  * Saved default Browse filters (lib/utils/browse-defaults.ts): `browseDefaults`
  * in the per-user preferences blob, so web and Hub share them.
  */
-data class BrowseDefaults(val sourceId: String?, val genres: List<String>, val excludeGenres: List<String>) {
-    val isEmpty get() = sourceId == null && genres.isEmpty() && excludeGenres.isEmpty()
+data class BrowseDefaults(
+    val sourceId: String?,
+    val genres: List<String>,
+    val excludeGenres: List<String>,
+    /** SeriesStatus values hidden from Browse. */
+    val excludeStatuses: List<Int> = emptyList(),
+) {
+    val isEmpty get() = sourceId == null && genres.isEmpty() && excludeGenres.isEmpty() && excludeStatuses.isEmpty()
 
     companion object {
         private const val KEY = "browseDefaults"
@@ -29,6 +36,7 @@ data class BrowseDefaults(val sourceId: String?, val genres: List<String>, val e
                 (o["sourceId"] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotEmpty() },
                 strings("genres"),
                 strings("excludeGenres"),
+                (o["excludeStatuses"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> !p.isString }?.intOrNull },
             )
             return d.takeUnless { it.isEmpty }
         }
@@ -42,6 +50,7 @@ data class BrowseDefaults(val sourceId: String?, val genres: List<String>, val e
                         put("sourceId", d.sourceId?.let(::JsonPrimitive) ?: JsonNull)
                         put("genres", JsonArray(d.genres.map(::JsonPrimitive)))
                         put("excludeGenres", JsonArray(d.excludeGenres.map(::JsonPrimitive)))
+                        put("excludeStatuses", JsonArray(d.excludeStatuses.map(::JsonPrimitive)))
                     },
                 )
             }.toString(),
