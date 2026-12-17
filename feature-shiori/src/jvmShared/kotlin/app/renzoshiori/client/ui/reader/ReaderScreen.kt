@@ -1077,7 +1077,11 @@ private fun ContinuousReader(
         var lastOffset = 0
         snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
             .collect { (index, offset) ->
-                val up = lastIndex != -1 &&
+                // Only a scroll the reader made (drag, fling, wheel, key):
+                // pages settling to their real height while a chapter loads
+                // also move the first item, and that alone used to pull in
+                // the chapter above one nobody had scrolled back into.
+                val up = lastIndex != -1 && listState.isScrollInProgress &&
                     (index < lastIndex || (index == lastIndex && offset < lastOffset))
                 lastIndex = index
                 lastOffset = offset

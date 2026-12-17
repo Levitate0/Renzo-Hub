@@ -241,6 +241,11 @@ class ReaderViewModel(
      *   behaves when you scroll up into the chapter above.
      */
     fun openChapter(number: Double, openingLabel: String? = null, atEnd: Boolean = false) {
+        // A load still running for the previous strip must not land in this
+        // one (a late "chapter above" was stacked on the chapter just opened).
+        val gen = ++stripGen
+        appending = false
+        prepending = false
         _state.update {
             it.copy(
                 loading = true,
@@ -261,6 +266,7 @@ class ReaderViewModel(
                 arrivedLabel = null,
             )
         }
+        _state.update { it.copy(appending = false) }
         lastReportedKey = ""
         lastReportedPage = -1
         // The reconnect clean-up never removes the chapter that is open.
@@ -349,7 +355,9 @@ class ReaderViewModel(
 
             val cached = prefetched?.takeIf { it.first == target }?.second
             prefetched = null
-            when (val result = cached ?: buildSegment(chapter)) {
+            val opened = cached ?: buildSegment(chapter)
+            if (gen != stripGen) return@launch // another chapter was opened meanwhile
+            when (val result = opened) {
                 is SegResult.Ok -> {
                     if (result.source == PageSource.STREAM) usedStream = true
                     _state.update {
@@ -636,8 +644,11 @@ class ReaderViewModel(
 
         appending = true
         _state.update { it.copy(appending = true) }
+        val gen = stripGen
         viewModelScope.launch {
-            when (val result = buildSegment(next)) {
+            val built = buildSegment(next)
+            if (gen != stripGen) return@launch
+            when (val result = built) {
                 is SegResult.Ok -> {
                     appendAttempts = 0
                     if (result.source == PageSource.STREAM) usedStream = true
@@ -658,7 +669,7 @@ class ReaderViewModel(
                     if (appendAttempts < APPEND_MAX_ATTEMPTS) {
                         viewModelScope.launch {
                             kotlinx.coroutines.delay(2_000L * appendAttempts)
-                            maybeAppendNext(fromSegIndex)
+                            if (gen == stripGen) maybeAppendNext(fromSegIndex)
                         }
                     } else {
                         appendStopped = true
@@ -693,8 +704,11 @@ class ReaderViewModel(
         if (prev == null || prev.locked) { prependStopped = true; return }
 
         prepending = true
+        val gen = stripGen
         viewModelScope.launch {
-            when (val result = buildSegment(prev)) {
+            val built = buildSegment(prev)
+            if (gen != stripGen) return@launch
+            when (val result = built) {
                 is SegResult.Ok -> {
                     prependAttempts = 0
                     if (result.source == PageSource.STREAM) usedStream = true
@@ -724,6 +738,8 @@ class ReaderViewModel(
     }
 
     private var prepending = false
+    /** Bumped by openChapter; loads started for an older strip check it and drop out. */
+    private var stripGen = 0
     private var prependStopped = false
     private var prependAttempts = 0
     private var lastPrependAt = 0L
