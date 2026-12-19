@@ -2,7 +2,6 @@ package app.renzoshiori.client.ui.browse
 
 import androidx.compose.foundation.background
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -14,9 +13,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -375,8 +372,7 @@ fun AddSeriesSheet(
                         onRows = { confirmRows = it },
                         baseUrl = baseUrl,
                         augmented = augmented,
-                        showMoreOptions = existingSeriesId == null,
-                        storagePath = storagePath,
+                        isNewSeries = existingSeriesId == null,
                         onStoragePath = { storagePath = it },
                     )
                 }
@@ -1326,8 +1322,7 @@ private fun ConfirmStage(
     onRows: (List<ConfirmRow>) -> Unit,
     baseUrl: String,
     augmented: JsonObject?,
-    showMoreOptions: Boolean,
-    storagePath: String?,
+    isNewSeries: Boolean,
     onStoragePath: (String) -> Unit,
 ) {
     // Transliterated from confirm-series-step.tsx: the series title in
@@ -1415,8 +1410,8 @@ private fun ConfirmStage(
                         }
                     }
                 }
-                if (showMoreOptions && titleRow != null && augmented != null) {
-                    MoreOptions(titleRow, augmented, storagePath, onStoragePath)
+                if (isNewSeries && titleRow != null && augmented != null) {
+                    AutoStoragePath(titleRow, augmented, onStoragePath)
                 }
             }
         }
@@ -1775,15 +1770,17 @@ private fun LabeledSwitch(label: String, checked: Boolean, onChange: (Boolean) -
     }
 }
 
-/** "More options": Storage Path + Category (add mode only, as on the web). */
+/**
+ * The storage folder the web computes for an add: base + category (the title
+ * source's type) + file name. No field for it: the owner asked for no
+ * Storage Path / Category controls.
+ */
 @Composable
-private fun MoreOptions(
+private fun AutoStoragePath(
     titleRow: ConfirmRow,
     augmented: JsonObject,
-    storagePath: String?,
     onStoragePath: (String) -> Unit,
 ) {
-    var open by remember { mutableStateOf(false) }
     val categories = remember(augmented) {
         runCatching {
             augmented["categories"]?.jsonArray?.mapNotNull { it.jsonPrimitive.content.takeIf(String::isNotBlank) }
@@ -1792,11 +1789,7 @@ private fun MoreOptions(
     val useCategories = runCatching { augmented["useCategoriesForPath"]?.jsonPrimitive?.content == "true" }
         .getOrNull() == true
     val basePath = runCatching { augmented["storageFolderPath"]?.jsonPrimitive?.content }.getOrNull().orEmpty()
-    var category by remember(titleRow.index, categories) {
-        mutableStateOf(titleRow.type.takeIf { it in categories } ?: categories.firstOrNull().orEmpty())
-    }
-    // The web recomputes the path whenever the title source or category
-    // changes; a hand edit holds until one of those does.
+    val category = titleRow.type.takeIf { it in categories } ?: categories.firstOrNull().orEmpty()
     LaunchedEffect(titleRow.index, titleRow.suggestedFilename, category) {
         if (basePath.isBlank() || titleRow.suggestedFilename.isBlank()) return@LaunchedEffect
         val sep = if ('\\' in basePath) "\\" else "/"
@@ -1807,87 +1800,6 @@ private fun MoreOptions(
                 "$basePath$sep${titleRow.suggestedFilename}"
             },
         )
-    }
-    val arrow by animateFloatAsState(if (open) 180f else 0f)
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .padding(top = 16.dp)
-            .clip(RoundedCornerShape(6.dp))
-            .pressable(6.dp) { open = !open }
-            .padding(vertical = 2.dp),
-    ) {
-        Icon(
-            Icons.Filled.KeyboardArrowDown,
-            contentDescription = null,
-            tint = RenzoColors.MutedForeground,
-            modifier = Modifier.size(14.dp).rotate(arrow),
-        )
-        Text("More options", fontSize = 12.sp, color = RenzoColors.MutedForeground, modifier = Modifier.padding(start = 6.dp))
-    }
-    if (!open) return
-    Column(modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
-        Text("Storage Path", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Cmd.Fg)
-        BasicTextField(
-            value = storagePath ?: basePath,
-            onValueChange = { onStoragePath(it.oneLine()) },
-            singleLine = true,
-            textStyle = TextStyle(fontSize = 13.sp, color = RenzoColors.Foreground),
-            cursorBrush = SolidColor(RenzoColors.Foreground),
-            modifier = Modifier
-                .padding(top = 4.dp)
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(6.dp))
-                .background(RenzoColors.Card)
-                .border(1.dp, RenzoColors.Border, RoundedCornerShape(6.dp))
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-        )
-        if (categories.isNotEmpty()) {
-            Text(
-                "Category",
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Medium,
-                color = Cmd.Fg,
-                modifier = Modifier.padding(top = 10.dp),
-            )
-            var menu by remember { mutableStateOf(false) }
-            Box(Modifier.padding(top = 4.dp)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .widthIn(min = 192.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(RenzoColors.Card)
-                        .border(1.dp, RenzoColors.Border, RoundedCornerShape(6.dp))
-                        .pressable(6.dp) { menu = true }
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                ) {
-                    Text(
-                        category.ifBlank { "Select category" },
-                        fontSize = 13.sp,
-                        color = RenzoColors.Foreground,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    Icon(
-                        Icons.Filled.KeyboardArrowDown,
-                        contentDescription = null,
-                        tint = RenzoColors.MutedForeground,
-                        modifier = Modifier.padding(start = 8.dp).size(16.dp),
-                    )
-                }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = RenzoColors.Popover) {
-                    categories.forEach { c ->
-                        DropdownMenuItem(
-                            text = { Text(c, fontSize = 13.sp, color = RenzoColors.Foreground) },
-                            onClick = {
-                                category = c
-                                menu = false
-                            },
-                        )
-                    }
-                }
-            }
-        }
     }
 }
 
