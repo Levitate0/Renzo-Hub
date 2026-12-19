@@ -1,6 +1,38 @@
 package app.renzoshiori.client.ui.browse
 
 import androidx.compose.foundation.background
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
+import app.renzoshiori.client.ui.series.flagForLanguage
+import top.levitatemedia.renzo.hub.core.FrauncesFamily
+import top.levitatemedia.renzo.hub.core.MonoFamily
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -143,6 +175,8 @@ fun AddSeriesSheet(
     // Stage 2 state — the augmented payload plus the per-source toggles.
     var augmented by remember { mutableStateOf<JsonObject?>(null) }
     var confirmRows by remember { mutableStateOf<List<ConfirmRow>>(emptyList()) }
+    /** "More options" storage path; null = the server's suggestion untouched. */
+    var storagePath by remember { mutableStateOf<String?>(null) }
     /** Set when the server says this add will land on an existing series. */
     var mergeWarning by remember { mutableStateOf<String?>(null) }
 
@@ -251,26 +285,42 @@ fun AddSeriesSheet(
     // Web: mobile keeps the full-screen sheet; a desktop window gets the
     // centred glass command card (`cmd-card`: w-[min(980px,·)], top-[10vh],
     // max-h min(88dvh, 900px)). One content stack serves both containers.
-    val deskDialog = !isTv && screenWidthDp() >= 768.dp
+    // globals.css @media (max-width: 640px): tighter card, cards not a table.
+    val narrow = screenWidthDp() < 640.dp
+    val padH = if (narrow) 16.dp else 24.dp
     val sheetContent: @Composable ColumnScope.() -> Unit = {
-            // ── Stage label + close ──────────────────────────────────────
+            // ── Stage label + close (.stage-label .eyebrow, .cmd-close) ──
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 16.dp, bottom = 8.dp),
+                modifier = Modifier.fillMaxWidth().padding(start = padH, end = 14.dp, top = 14.dp),
             ) {
                 Text(
                     if (stage == 0) "STAGE 01 / SEARCH" else "STAGE 02 / CONFIRM",
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold),
-                    color = RenzoColors.MutedForeground,
-                    letterSpacing = 1.6.sp,
-                    modifier = Modifier.weight(1f),
+                    fontFamily = MonoFamily,
+                    fontSize = if (narrow) 9.5.sp else 10.5.sp,
+                    letterSpacing = if (narrow) 1.14.sp else 1.68.sp,
+                    color = Cmd.FgDim,
+                    modifier = Modifier.weight(1f).padding(top = 6.dp),
                 )
+                if (existingSeriesTitle != null) {
+                    Text(
+                        existingSeriesTitle,
+                        fontSize = 11.sp,
+                        fontStyle = FontStyle.Italic,
+                        color = Cmd.FgMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 8.dp).widthIn(max = 260.dp),
+                    )
+                }
                 val closeFocus = rememberFocusState()
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .size(if (isTv) 44.dp else 32.dp)
+                        .size(if (isTv) 44.dp else if (narrow) 30.dp else 32.dp)
                         .clip(RoundedCornerShape(8.dp))
+                        .background(Cmd.Bg2)
+                        .border(1.dp, Cmd.Border, RoundedCornerShape(8.dp))
                         .then(
                             if (isTv) {
                                 Modifier
@@ -284,14 +334,21 @@ fun AddSeriesSheet(
                     Icon(
                         Icons.Filled.Close,
                         contentDescription = "Close",
-                        tint = if (closeFocus.focused) RenzoColors.Foreground else RenzoColors.MutedForeground,
+                        tint = if (closeFocus.focused) Cmd.Fg else Cmd.FgMuted,
                         modifier = Modifier.size(if (isTv) 22.dp else 16.dp),
                     )
                 }
             }
-            HorizontalDivider(color = RenzoColors.Border)
+            // .editorial-rule: a 1px line fading out to the right.
+            Box(
+                Modifier
+                    .padding(start = padH, end = padH, top = 6.dp, bottom = 16.dp)
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(Brush.horizontalGradient(listOf(Cmd.BorderStrong, Color.Transparent))),
+            )
 
-            Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
+            Box(modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = padH)) {
                 if (stage == 0) {
                     SearchStage(
                         searchValue = searchValue,
@@ -317,6 +374,10 @@ fun AddSeriesSheet(
                         rows = confirmRows,
                         onRows = { confirmRows = it },
                         baseUrl = baseUrl,
+                        augmented = augmented,
+                        showMoreOptions = existingSeriesId == null,
+                        storagePath = storagePath,
+                        onStoragePath = { storagePath = it },
                     )
                 }
             }
@@ -352,17 +413,6 @@ fun AddSeriesSheet(
                 }
             }
 
-            // Add-sources mode: say what we are attaching to, so the target is
-            // never in doubt.
-            if (existingSeriesTitle != null) {
-                Text(
-                    "Adding sources to \u201C$existingSeriesTitle\u201D",
-                    color = RenzoColors.MutedForeground,
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                )
-            }
-
             // ── Error banner ─────────────────────────────────────────────
             val err = error
             if (err != null) {
@@ -391,51 +441,51 @@ fun AddSeriesSheet(
                 }
             }
 
-            // ── CTA row ──────────────────────────────────────────────────
-            HorizontalDivider(color = RenzoColors.Border)
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-            ) {
-                Text(
-                    if (stage == 0) {
-                        "${results.size} results · ${selectedRows.size} selected"
-                    } else {
-                        val sel = confirmRows.filter { it.isSelected }
-                        "${sel.size} sources · ${sel.sumOf { it.chapterCount }} chapters"
-                    },
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
-                    color = RenzoColors.MutedForeground,
-                    modifier = Modifier.weight(1f),
-                )
+            // ── CTA row (.cta-row: bg-1, top hairline, mono meta) ────────
+            // Phones stack it: meta centred over full-width buttons.
+            val metaText = if (stage == 0) {
+                "${results.size} results · ${selectedRows.size} selected"
+            } else {
+                val sel = confirmRows.filter { it.isSelected }
+                "${sel.size} sources · ${sel.sumOf { it.chapterCount }} chapters"
+            }
+            val ctaButtons: @Composable RowScope.() -> Unit = {
                 val backFocus = rememberFocusState()
-                if (stage > 0) {
-                    Text(
-                        "Back",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = if (backFocus.focused) RenzoColors.Foreground else RenzoColors.MutedForeground,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .then(
-                                if (isTv) {
-                                    Modifier
-                                        .focusRing(backFocus.focused, 8.dp)
-                                        .tvClickable(onFocused = backFocus::set, onClick = { stage = 0 })
-                                } else {
-                                    Modifier.clickable { stage = 0 }
-                                },
-                            )
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                    )
+                val backEnabled = stage > 0 && !pending
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .then(if (narrow) Modifier.weight(1f) else Modifier)
+                        .height(if (isTv) 44.dp else 38.dp)
+                        .alpha(if (backEnabled) 1f else 0.5f)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Color.White.copy(alpha = 0.04f))
+                        .border(1.dp, Cmd.BorderStrong, RoundedCornerShape(8.dp))
+                        .then(
+                            if (isTv) {
+                                Modifier
+                                    .focusRing(backFocus.focused, 8.dp)
+                                    .tvClickable(onFocused = backFocus::set, onClick = { if (backEnabled) stage = 0 })
+                            } else {
+                                Modifier.clickable(enabled = backEnabled) { stage = 0 }
+                            },
+                        )
+                        .padding(horizontal = 14.dp),
+                ) {
+                    Text("Back", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Cmd.Fg)
                 }
                 val canProgress = if (stage == 0) selectedRows.isNotEmpty() else confirmRows.any { it.isSelected }
                 val ctaFocus = rememberFocusState()
-                if (canProgress && !pending) {
+                val ctaEnabled = canProgress && !pending
+                run {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
                         modifier = Modifier
-                            .padding(start = 8.dp)
-                            .height(if (isTv) 44.dp else 36.dp)
+                            .padding(start = 10.dp)
+                            .then(if (narrow) Modifier.weight(1f) else Modifier)
+                            .height(if (isTv) 44.dp else 38.dp)
+                            .alpha(if (ctaEnabled) 1f else 0.5f)
                             .clip(RoundedCornerShape(8.dp))
                             .background(RenzoColors.Primary)
                             // The CTA's onClick is a long coroutine block, so it
@@ -450,7 +500,7 @@ fun AddSeriesSheet(
                                     Modifier
                                 },
                             )
-                            .clickable {
+                            .clickable(enabled = ctaEnabled) {
                                 scope.launch {
                                     pending = true
                                     error = null
@@ -477,6 +527,7 @@ fun AddSeriesSheet(
                                             } else {
                                                 augmented = response
                                                 confirmRows = rows
+                                                storagePath = null
                                                 stage = 1
                                                 // The augment response reports whether this
                                                 // already matches something in the library.
@@ -505,7 +556,7 @@ fun AddSeriesSheet(
                                             ?.let { runCatching { it.jsonArray.size }.getOrNull() } ?: 0
                                         val payload = augmented
                                             ?.takeIf { confirmRows.isNotEmpty() && confirmRows.size == augmentedSize }
-                                            ?.let { buildSubmitPayload(it, confirmRows, existingSeriesId) }
+                                            ?.let { buildSubmitPayload(it, confirmRows, existingSeriesId, storagePath) }
                                         val chosen = payload?.get("series")
                                             ?.let { runCatching { it.jsonArray.size }.getOrNull() } ?: 0
                                         if (payload == null) {
@@ -601,27 +652,55 @@ fun AddSeriesSheet(
                                     pending = false
                                 }
                             }
-                            .padding(horizontal = 16.dp),
+                            .padding(horizontal = 18.dp),
                     ) {
-                        Icon(
-                            if (stage == 0) Icons.Filled.Check else Icons.Filled.Add,
-                            contentDescription = null,
-                            tint = RenzoColors.PrimaryForeground,
-                            modifier = Modifier.size(14.dp),
-                        )
+                        if (pending) {
+                            CircularProgressIndicator(
+                                color = Color.White,
+                                strokeWidth = 1.5.dp,
+                                modifier = Modifier.size(14.dp),
+                            )
+                        } else {
+                            Icon(
+                                if (stage == 0) Icons.Filled.Check else Icons.Filled.Add,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(14.dp),
+                            )
+                        }
                         Text(
                             if (stage == 0) "Next" else if (canAddSeries) "Add Series" else "Request Series",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = RenzoColors.PrimaryForeground,
-                            modifier = Modifier.padding(start = 6.dp),
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = Color.White,
+                            modifier = Modifier.padding(start = 8.dp),
                         )
                     }
-                } else if (pending) {
-                    CircularProgressIndicator(
-                        color = RenzoColors.Primary,
-                        strokeWidth = 2.dp,
-                        modifier = Modifier.padding(start = 12.dp).size(20.dp),
+                }
+            }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Cmd.Border))
+            val ctaBg = Modifier.fillMaxWidth().background(Cmd.Bg1)
+            if (narrow) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = ctaBg.padding(horizontal = 14.dp, vertical = 10.dp),
+                ) {
+                    Text(metaText, fontFamily = MonoFamily, fontSize = 11.sp, color = Cmd.FgMuted)
+                    Row(Modifier.fillMaxWidth().padding(top = 8.dp), content = ctaButtons)
+                }
+            } else {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = ctaBg.padding(horizontal = 24.dp, vertical = 14.dp),
+                ) {
+                    Text(
+                        metaText,
+                        fontFamily = MonoFamily,
+                        fontSize = 12.sp,
+                        color = Cmd.FgMuted,
+                        modifier = Modifier.weight(1f),
                     )
+                    ctaButtons()
                 }
             }
     }
@@ -630,29 +709,39 @@ fun AddSeriesSheet(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        if (deskDialog) {
+        if (!isTv) {
+            // index.tsx DialogContent: a floating card on every screen size —
+            // top 10vh (8vh on phones), w min(980, 100vw-48) / 100vw-24 on
+            // phones. Outside taps dismiss on phones only; the web blocks
+            // them on desktop so a stray click doesn't lose a search.
             Box(
                 contentAlignment = Alignment.TopCenter,
                 modifier = Modifier
                     .fillMaxSize()
-                    // The web dialog's overlay (bg-black/80): darker than the
-                    // platform scrim, and clicking outside the card closes.
                     .background(RenzoColors.DialogScrim)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
-                        onClick = onDismiss,
+                        onClick = { if (narrow) onDismiss() },
                     )
-                    .padding(top = maxOf(screenHeightDp() * 0.1f, 0.dp), bottom = 24.dp),
+                    .padding(
+                        top = screenHeightDp() * (if (narrow) 0.08f else 0.1f),
+                        bottom = 24.dp,
+                        start = if (narrow) 12.dp else 24.dp,
+                        end = if (narrow) 12.dp else 24.dp,
+                    ),
             ) {
                 Column(
                     modifier = Modifier
                         .widthIn(max = 980.dp)
-                        .fillMaxWidth(0.94f)
-                        .height(minOf(screenHeightDp() * 0.78f, 900.dp))
-                        .clip(RoundedCornerShape(14.dp))
-                        .border(1.dp, RenzoColors.Border, RoundedCornerShape(14.dp))
-                        .background(RenzoColors.Card)
+                        .fillMaxWidth()
+                        .height(minOf(screenHeightDp() * 0.86f, 900.dp))
+                        // .cmd-card: translucent glass over the dimmed page
+                        // (Compose has no backdrop blur, so the page shows
+                        // through slightly sharper than on the web).
+                        .clip(RoundedCornerShape(if (narrow) 12.dp else 14.dp))
+                        .background(Cmd.Glass)
+                        .border(1.dp, Cmd.BorderStrong, RoundedCornerShape(if (narrow) 12.dp else 14.dp))
                         // Swallow clicks so interacting with the card never
                         // falls through to the overlay's dismiss.
                         .clickable(
@@ -720,50 +809,178 @@ private fun SearchStage(
                 }
             }
         } else {
+            // .cmd-input-wrap: big Fraunces input over a hairline.
+            val narrow = screenWidthDp() < 640.dp
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                    .padding(top = if (narrow) 6.dp else 8.dp, bottom = if (narrow) 12.dp else 14.dp),
             ) {
                 Icon(
                     Icons.Filled.Search,
                     contentDescription = null,
-                    tint = RenzoColors.MutedForeground,
+                    tint = Cmd.FgMuted,
                     modifier = Modifier.size(22.dp),
                 )
+                val inputStyle = TextStyle(
+                    fontFamily = FrauncesFamily,
+                    fontSize = if (narrow) 21.sp else 26.sp,
+                    letterSpacing = (if (narrow) -0.42 else -0.52).sp,
+                    color = Cmd.Fg,
+                )
+                val focusRequester = remember { FocusRequester() }
+                LaunchedEffect(Unit) { runCatching { focusRequester.requestFocus() } }
                 BasicTextField(
                     value = searchValue,
                     onValueChange = { onSearchValue(it.oneLine()) },
                     singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = RenzoColors.Foreground),
-                    cursorBrush = SolidColor(RenzoColors.Foreground),
+                    textStyle = inputStyle,
+                    cursorBrush = SolidColor(RenzoColors.Primary),
                     decorationBox = { inner ->
-                        Box(modifier = Modifier.padding(start = 12.dp)) {
+                        Box(modifier = Modifier.padding(start = if (narrow) 10.dp else 14.dp, top = 4.dp, bottom = 4.dp)) {
                             if (searchValue.isEmpty()) {
                                 Text(
                                     "Search for a series…",
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = RenzoColors.MutedForeground,
+                                    style = inputStyle.copy(color = Cmd.FgDim, fontStyle = FontStyle.Italic),
+                                    maxLines = 1,
                                 )
                             }
                             inner()
                         }
                     },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).focusRequester(focusRequester),
                 )
-                if (searching) {
-                    CircularProgressIndicator(
-                        color = RenzoColors.MutedForeground,
-                        strokeWidth = 1.5.dp,
-                        modifier = Modifier.size(16.dp),
-                    )
+                Box(Modifier.padding(start = 10.dp).size(18.dp), contentAlignment = Alignment.Center) {
+                    if (searching) {
+                        CircularProgressIndicator(
+                            color = Cmd.FgMuted,
+                            strokeWidth = 1.5.dp,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                }
+            }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Cmd.Border))
+        }
+
+        // Sources selector — its own row, right-aligned (.cmd-sources-row):
+        // the MultiSelectSources trigger and its dropdown. TV keeps the
+        // inline list below, which a D-pad can walk.
+        if (sources.isNotEmpty() && !isTv) {
+            Row(
+                horizontalArrangement = Arrangement.End,
+                modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 6.dp),
+            ) {
+                Box {
+                    val count = selectedSources.size
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .height(34.dp)
+                            .widthIn(max = 220.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Cmd.Bg2)
+                            .border(1.dp, Cmd.BorderStrong, RoundedCornerShape(8.dp))
+                            .clickable(onClick = onToggleSourcesExpanded)
+                            .padding(horizontal = 14.dp),
+                    ) {
+                        Text(
+                            when (count) {
+                                0 -> "Select sources"
+                                sources.size -> "All sources"
+                                1 -> "1 source"
+                                else -> "$count sources"
+                            },
+                            fontFamily = MonoFamily,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            letterSpacing = 0.23.sp,
+                            color = Cmd.Fg,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Icon(
+                            Icons.Filled.KeyboardArrowDown,
+                            contentDescription = null,
+                            tint = Cmd.Fg.copy(alpha = 0.5f),
+                            modifier = Modifier.padding(start = 8.dp).size(16.dp),
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = sourcesExpanded,
+                        onDismissRequest = onToggleSourcesExpanded,
+                        containerColor = RenzoColors.Popover,
+                    ) {
+                        // Fixed width INSIDE the menu: DropdownMenu sizes by
+                        // intrinsics, which must not descend into a lazy list
+                        // (same trap as BrowseScreen's tag popover).
+                        Column(Modifier.width(320.dp)) {
+                            val allSelected = selectedSources.size == sources.size
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        val wasAll = allSelected
+                                        selectedSources.clear()
+                                        if (!wasAll) {
+                                            selectedSources.addAll(
+                                                sources.mapNotNull { it.mihonProviderId.takeIf(String::isNotBlank) },
+                                            )
+                                        }
+                                    }
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                            ) {
+                                CheckBox(allSelected)
+                                Text(
+                                    "Select All",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = Cmd.Fg,
+                                    modifier = Modifier.padding(start = 8.dp),
+                                )
+                            }
+                            HorizontalDivider(color = RenzoColors.Border)
+                            Column(Modifier.heightIn(max = 240.dp).verticalScroll(rememberScrollState())) {
+                                sources.forEach { source ->
+                                    val checked = selectedSources.contains(source.mihonProviderId)
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable {
+                                                if (checked) {
+                                                    selectedSources.remove(source.mihonProviderId)
+                                                } else {
+                                                    selectedSources.add(source.mihonProviderId)
+                                                }
+                                            }
+                                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    ) {
+                                        CheckBox(checked)
+                                        Text(
+                                            if (source.language == "all") "🌐" else flagForLanguage(source.language),
+                                            fontSize = 13.sp,
+                                            modifier = Modifier.padding(start = 8.dp),
+                                        )
+                                        Text(
+                                            source.provider,
+                                            fontSize = 14.sp,
+                                            color = Cmd.Fg,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.padding(start = 8.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
-
-        // Sources selector — its own row, as in the web.
-        if (sources.isNotEmpty()) {
+        if (sources.isNotEmpty() && isTv) {
             val expandFocus = rememberFocusState()
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -917,7 +1134,7 @@ private fun SearchStage(
             }
         }
 
-        HorizontalDivider(color = RenzoColors.Border)
+        if (isTv) HorizontalDivider(color = RenzoColors.Border)
 
         // Results.
         when {
@@ -930,7 +1147,10 @@ private fun SearchStage(
                     "No results found"
                 },
             )
-            else -> LazyColumn(modifier = Modifier.fillMaxSize()) {
+            else -> LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(top = 6.dp, bottom = 24.dp),
+            ) {
                 items(results, key = { it.rowId }) { series ->
                     val isSelected = selectedRows.contains(series.rowId)
                     val rowFocus = rememberFocusState()
@@ -948,13 +1168,32 @@ private fun SearchStage(
                         }
                         Unit
                     }
+                    // .res-row: accent bar / 48x72 cover / body / "✓ added".
+                    val narrow = screenWidthDp() < 640.dp
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .padding(bottom = 4.dp)
+                            .clip(RoundedCornerShape(6.dp))
                             // The primary wash is selection ("picked"); the ring
                             // is focus. A row can be both, and reads as both.
-                            .background(if (isSelected) RenzoColors.Primary.copy(alpha = 0.08f) else Color.Transparent)
+                            .then(
+                                if (isSelected) {
+                                    Modifier
+                                        .background(Color.White.copy(alpha = 0.02f))
+                                        .background(
+                                            Brush.horizontalGradient(
+                                                0f to RenzoColors.Primary.copy(alpha = 0.08f),
+                                                0.6f to RenzoColors.Primary.copy(alpha = 0.02f),
+                                                1f to Color.Transparent,
+                                            ),
+                                        )
+                                        .border(1.dp, RenzoColors.Primary.copy(alpha = 0.12f), RoundedCornerShape(6.dp))
+                                } else {
+                                    Modifier
+                                },
+                            )
                             .then(
                                 if (isTv) {
                                     Modifier
@@ -964,23 +1203,23 @@ private fun SearchStage(
                                     Modifier.clickable(onClick = toggleRow)
                                 },
                             )
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                            .padding(horizontal = if (narrow) 8.dp else 10.dp, vertical = 8.dp),
                     ) {
-                        // Accent bar.
                         Box(
                             modifier = Modifier
-                                .width(3.dp)
-                                .height(48.dp)
-                                .clip(RoundedCornerShape(2.dp))
+                                .width(4.dp)
+                                .height(if (narrow) 66.dp else 72.dp)
+                                .clip(RoundedCornerShape(topEnd = 2.dp, bottomEnd = 2.dp))
                                 .background(if (isSelected) RenzoColors.Primary else Color.Transparent),
                         )
                         Box(
                             modifier = Modifier
-                                .padding(start = 10.dp)
-                                .width(44.dp)
-                                .height(62.dp)
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(RenzoColors.Muted),
+                                .padding(start = if (narrow) 11.dp else 14.dp)
+                                .width(if (narrow) 44.dp else 48.dp)
+                                .height(if (narrow) 66.dp else 72.dp)
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(Cmd.Bg2)
+                                .border(1.dp, Color.White.copy(alpha = 0.06f), RoundedCornerShape(4.dp)),
                         ) {
                             if (!series.thumbnailUrl.isNullOrBlank()) {
                                 AsyncImage(
@@ -990,12 +1229,13 @@ private fun SearchStage(
                                     modifier = Modifier.fillMaxSize(),
                                 )
                             }
+                            CoverSheen(Modifier.matchParentSize(), bottom = 0.55f)
                         }
-                        Column(modifier = Modifier.padding(start = 12.dp).weight(1f)) {
+                        Column(modifier = Modifier.padding(start = if (narrow) 11.dp else 14.dp).weight(1f)) {
                             Text(
                                 series.title,
-                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                                color = RenzoColors.Foreground,
+                                fontSize = 14.sp,
+                                color = if (isSelected) Color.White else Cmd.Fg,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -1004,40 +1244,35 @@ private fun SearchStage(
                             series.foundAs?.let { foundAs ->
                                 Text(
                                     "Listed as “${series.sourceTitle ?: series.title}” · found as “$foundAs”",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = RenzoColors.MutedForeground,
+                                    fontSize = 11.5.sp,
+                                    color = Cmd.FgMuted,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(top = 2.dp),
+                                    modifier = Modifier.padding(top = 3.dp),
                                 )
                             }
-                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 3.dp)) {
+                                SrcBadge(series.provider)
                                 Text(
-                                    series.provider,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = RenzoColors.MutedForeground,
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(4.dp))
-                                        .background(RenzoColors.Muted)
-                                        .padding(horizontal = 6.dp, vertical = 2.dp),
-                                )
-                                Text(
-                                    series.lang.uppercase(),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = RenzoColors.MutedForeground,
+                                    flagForLanguage(series.lang),
+                                    fontSize = 12.sp,
                                     modifier = Modifier.padding(start = 8.dp),
                                 )
                             }
                         }
-                        if (isSelected) {
+                        if (isSelected && !narrow) {
                             Text(
                                 "✓ added",
-                                style = MaterialTheme.typography.labelSmall,
+                                fontFamily = MonoFamily,
+                                fontSize = 10.5.sp,
                                 color = RenzoColors.Primary,
+                                modifier = Modifier
+                                    .padding(start = 14.dp)
+                                    .border(1.dp, RenzoColors.Primary.copy(alpha = 0.3f), RoundedCornerShape(50))
+                                    .padding(horizontal = 6.dp, vertical = 2.dp),
                             )
                         }
                     }
-                    HorizontalDivider(color = RenzoColors.Border.copy(alpha = 0.5f))
                 }
                 if (searchingAltNames) {
                     item(key = "alt-names-pending") {
@@ -1072,144 +1307,596 @@ data class ConfirmRow(
     /** How many listed chapters are decimals (57.1): snipers pad the count with them. */
     val decimalChapters: Int = 0,
     val isSelected: Boolean,
+    val author: String = "",
+    val artist: String = "",
+    val genres: List<String> = emptyList(),
+    val description: String = "",
+    val suggestedFilename: String = "",
+    val type: String = "",
     val isStorage: Boolean,
     val useCover: Boolean,
     val useTitle: Boolean,
     val useStatus: Boolean,
 )
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ConfirmStage(
     rows: List<ConfirmRow>,
     onRows: (List<ConfirmRow>) -> Unit,
     baseUrl: String,
+    augmented: JsonObject?,
+    showMoreOptions: Boolean,
+    storagePath: String?,
+    onStoragePath: (String) -> Unit,
 ) {
-    val isTv = LocalIsTv.current
-    LazyColumn(modifier = Modifier.fillMaxSize()) {
-        // The web's "N OF M" count and Select all / Deselect all, above the rows.
-        if (rows.size > 1) {
-            item(key = "select-all") {
-                val selected = rows.count { it.isSelected }
-                val all = selected == rows.size
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+    // Transliterated from confirm-series-step.tsx: the series title in
+    // Fraunces, then the meta panel (cover, author, genres, synopsis) beside
+    // the source table. Phones stack them and swap the table for cards.
+    val narrow = screenWidthDp() < 640.dp
+    val titleRow = rows.firstOrNull { it.useTitle }
+    val coverRow = rows.firstOrNull { it.useCover } ?: rows.firstOrNull()
+    val displayTitle = titleRow?.title ?: coverRow?.title.orEmpty()
+
+    // Cover / Title / Status belong to one source at a time (checking one
+    // clears the others); Permanent Source is per source.
+    fun setStorage(row: ConfirmRow, on: Boolean) =
+        onRows(rows.map { if (it.index == row.index) it.copy(isStorage = on) else it })
+    fun setCover(row: ConfirmRow, on: Boolean) =
+        onRows(rows.map { it.copy(useCover = if (it.index == row.index) on else if (on) false else it.useCover) })
+    fun setTitle(row: ConfirmRow, on: Boolean) =
+        onRows(rows.map { it.copy(useTitle = if (it.index == row.index) on else if (on) false else it.useTitle) })
+    fun setStatus(row: ConfirmRow, on: Boolean) =
+        onRows(rows.map { it.copy(useStatus = if (it.index == row.index) on else if (on) false else it.useStatus) })
+    fun toggle(row: ConfirmRow) =
+        onRows(rows.map { if (it.index == row.index) it.copy(isSelected = !it.isSelected) else it })
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(bottom = 24.dp),
+    ) {
+        if (displayTitle.isNotBlank()) {
+            Text(
+                displayTitle,
+                fontFamily = FrauncesFamily,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = if (narrow) 28.sp else 34.sp,
+                lineHeight = if (narrow) 29.sp else 35.sp,
+                letterSpacing = (if (narrow) -0.7 else -0.85).sp,
+                color = Cmd.Fg,
+                modifier = Modifier.padding(bottom = 16.dp),
+            )
+        }
+        val meta: @Composable () -> Unit = { ConfirmMeta(coverRow, displayTitle, baseUrl, narrow) }
+        val table: @Composable () -> Unit = {
+            Column {
+                if (!narrow) SourceTableHead(rows, onRows)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Color.Black.copy(alpha = 0.25f))
+                        .border(1.dp, Cmd.Border, RoundedCornerShape(8.dp)),
                 ) {
-                    Text(
-                        "$selected of ${rows.size} selected",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = RenzoColors.MutedForeground,
-                        modifier = Modifier.weight(1f),
-                    )
-                    ToggleChip(if (all) "Deselect all" else "Select all", false) {
-                        onRows(rows.map { it.copy(isSelected = !all) })
+                    if (!narrow) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(Color.White.copy(alpha = 0.02f))
+                                .padding(horizontal = 14.dp, vertical = 8.dp),
+                        ) {
+                            Spacer(Modifier.width(80.dp))
+                            TableHeadText("Source", Modifier.weight(1f))
+                            TableHeadText("Chapters", Modifier.width(90.dp), TextAlign.End)
+                        }
+                        Box(Modifier.fillMaxWidth().height(1.dp).background(Cmd.BorderStrong))
+                    }
+                    rows.forEachIndexed { i, row ->
+                        if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Cmd.Border))
+                        if (narrow) SourceCard(row, baseUrl) { toggle(row) } else SourceTableRow(row, baseUrl) { toggle(row) }
+                        if (row.isSelected) {
+                            Box(Modifier.fillMaxWidth().height(1.dp).background(Cmd.Border))
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(if (narrow) 10.dp else 14.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(Color.Black.copy(alpha = 0.15f))
+                                    .padding(start = if (narrow) 12.dp else 94.dp, end = 14.dp, top = 8.dp, bottom = 12.dp),
+                            ) {
+                                LabeledSwitch(if (narrow) "Permanent" else "Permanent Source", row.isStorage) { setStorage(row, it) }
+                                LabeledSwitch(if (narrow) "Cover" else "Use as Cover", row.useCover) { setCover(row, it) }
+                                LabeledSwitch(if (narrow) "Title" else "Use as Title", row.useTitle) { setTitle(row, it) }
+                                LabeledSwitch(if (narrow) "Status" else "Use as Status", row.useStatus) { setStatus(row, it) }
+                            }
+                        }
                     }
                 }
-                HorizontalDivider(color = RenzoColors.Border.copy(alpha = 0.5f))
+                if (showMoreOptions && titleRow != null && augmented != null) {
+                    MoreOptions(titleRow, augmented, storagePath, onStoragePath)
+                }
             }
         }
-        items(rows, key = { it.index }) { row ->
-            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
-                val rowFocus = rememberFocusState()
-                val toggleRow = {
-                    onRows(rows.map { if (it.index == row.index) it.copy(isSelected = !it.isSelected) else it })
-                }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    // TV: the whole row is the target — an 18dp checkbox is not
-                    // something a D-pad can aim at.
-                    modifier = if (isTv) {
-                        Modifier
-                            .fillMaxWidth()
-                            .focusRing(rowFocus.focused, 8.dp)
-                            .tvClickable(onFocused = rowFocus::set, onClick = toggleRow)
-                            .padding(6.dp)
-                    } else {
-                        Modifier
-                    },
+        if (narrow) {
+            meta()
+            Spacer(Modifier.height(18.dp))
+            table()
+        } else {
+            Row(verticalAlignment = Alignment.Top) {
+                Box(Modifier.width(180.dp)) { meta() }
+                Spacer(Modifier.width(24.dp))
+                Box(Modifier.weight(1f)) { table() }
+            }
+        }
+        Box(Modifier.padding(top = 18.dp).fillMaxWidth().height(1.dp).background(Cmd.Border))
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ConfirmMeta(coverRow: ConfirmRow?, displayTitle: String, baseUrl: String, narrow: Boolean) {
+    Column(horizontalAlignment = if (narrow) Alignment.CenterHorizontally else Alignment.Start, modifier = Modifier.fillMaxWidth()) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .then(if (narrow) Modifier.widthIn(max = 240.dp).fillMaxWidth() else Modifier.width(180.dp))
+                .aspectRatio(2f / 3f)
+                .clip(RoundedCornerShape(8.dp))
+                .background(Brush.linearGradient(listOf(Cmd.Bg2, Cmd.Bg1)))
+                .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(8.dp)),
+        ) {
+            val url = coverRow?.thumbnailUrl
+            if (!url.isNullOrBlank()) {
+                AsyncImage(
+                    model = absoluteUrl(baseUrl, url),
+                    contentDescription = displayTitle,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                CoverSheen(Modifier.matchParentSize(), bottom = 0.7f)
+            } else {
+                Text(
+                    displayTitle.split(" ").take(2).mapNotNull { it.firstOrNull() }.joinToString("").uppercase(),
+                    color = Cmd.FgDim,
+                )
+            }
+        }
+        Column(modifier = Modifier.fillMaxWidth()) {
+            val author = coverRow?.author.orEmpty()
+            val artist = coverRow?.artist.orEmpty()
+            if (author.isNotBlank()) {
+                Text(
+                    "by $author" + if (artist.isNotBlank() && artist != author) " · art $artist" else "",
+                    fontSize = 14.sp,
+                    fontStyle = FontStyle.Italic,
+                    color = RenzoColors.MutedForeground,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+            val genres = coverRow?.genres.orEmpty().take(4)
+            if (genres.isNotEmpty()) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.padding(top = 8.dp),
                 ) {
-                    Box(
-                        modifier = if (isTv) Modifier else Modifier.clickable(onClick = toggleRow),
-                    ) {
-                        CheckBox(row.isSelected)
-                    }
-                    Box(
-                        modifier = Modifier
-                            .padding(start = 10.dp)
-                            .width(40.dp)
-                            .height(56.dp)
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(RenzoColors.Muted),
-                    ) {
-                        if (!row.thumbnailUrl.isNullOrBlank()) {
-                            AsyncImage(
-                                model = absoluteUrl(baseUrl, row.thumbnailUrl),
-                                contentDescription = row.title,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                        }
-                    }
-                    Column(modifier = Modifier.padding(start = 12.dp).weight(1f)) {
+                    genres.forEach { g ->
                         Text(
-                            row.title,
-                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                            color = RenzoColors.Foreground,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
+                            g,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = Cmd.FgMuted,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(Color.White.copy(alpha = 0.04f))
+                                .border(1.dp, Cmd.Border, RoundedCornerShape(50))
+                                .padding(horizontal = 9.dp, vertical = 4.dp),
                         )
-                        // Source on one line, the chapter figures on the next (web's
-                        // name-row / sub-row), each free to wrap: on a phone one
-                        // joined line ran off the edge and cut "up to ch" off.
-                        Text(
-                            listOfNotNull(
-                                row.provider.takeIf { it.isNotBlank() },
-                                row.scanlator.takeIf { it.isNotBlank() && it != row.provider },
-                                row.lang.uppercase().takeIf { it.isNotBlank() },
-                            ).joinToString(" · "),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = RenzoColors.MutedForeground,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(top = 4.dp),
-                        )
-                        Text(
-                            listOfNotNull(
-                                "${row.chapterCount} chapters",
-                                row.maxChapter?.let { "up to ch ${formatChapter(it)}" },
-                                row.decimalChapters.takeIf { it > 0 }?.let { "$it decimal" },
-                            ).joinToString(" · "),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = RenzoColors.MutedForeground,
-                        )
-                    }
-                }
-                if (row.isSelected) {
-                    // Storage / Cover / Title / Status — mutually exclusive
-                    // across sources, exactly like the web's confirm step.
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.fillMaxWidth().padding(start = 62.dp, top = 8.dp),
-                    ) {
-                        ToggleChip("Storage", row.isStorage) {
-                            onRows(rows.map { it.copy(isStorage = it.index == row.index && !row.isStorage) })
-                        }
-                        ToggleChip("Cover", row.useCover) {
-                            onRows(rows.map { it.copy(useCover = it.index == row.index && !row.useCover) })
-                        }
-                        ToggleChip("Title", row.useTitle) {
-                            onRows(rows.map { it.copy(useTitle = it.index == row.index && !row.useTitle) })
-                        }
-                        ToggleChip("Status", row.useStatus) {
-                            onRows(rows.map { it.copy(useStatus = it.index == row.index && !row.useStatus) })
-                        }
                     }
                 }
             }
-            HorizontalDivider(color = RenzoColors.Border.copy(alpha = 0.5f))
+            val synopsis = coverRow?.description.orEmpty()
+            if (synopsis.isNotBlank()) {
+                Text(
+                    synopsis,
+                    fontSize = 12.5.sp,
+                    lineHeight = 19.4.sp,
+                    color = Cmd.FgMuted,
+                    maxLines = 6,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
         }
     }
+}
+
+/** .src-table-head: "Track from these sources", the N OF M pill, Select all. */
+@Composable
+private fun SourceTableHead(rows: List<ConfirmRow>, onRows: (List<ConfirmRow>) -> Unit) {
+    val selected = rows.count { it.isSelected }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+    ) {
+        Text(
+            buildAnnotatedString {
+                append("Track from ")
+                withStyle(SpanStyle(fontStyle = FontStyle.Italic, color = Cmd.FgMuted)) { append("these sources") }
+            },
+            fontFamily = FrauncesFamily,
+            fontWeight = FontWeight.Medium,
+            fontSize = 13.sp,
+            color = Cmd.Fg,
+            modifier = Modifier.weight(1f),
+        )
+        if (selected > 0) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(RenzoColors.Primary.copy(alpha = 0.12f))
+                    .border(1.dp, RenzoColors.Primary.copy(alpha = 0.3f), RoundedCornerShape(50))
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+            ) {
+                Box(Modifier.size(5.dp).clip(RoundedCornerShape(50)).background(RenzoColors.Primary))
+                Text(
+                    "$selected OF ${rows.size}",
+                    fontFamily = MonoFamily,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.44.sp,
+                    color = lerp(RenzoColors.Primary, Color.White, 0.55f),
+                    modifier = Modifier.padding(start = 6.dp),
+                )
+            }
+        }
+        if (rows.size > 1) {
+            val all = selected == rows.size
+            Text(
+                if (all) "DESELECT ALL" else "SELECT ALL",
+                fontSize = 10.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 1.sp,
+                color = Cmd.FgMuted,
+                modifier = Modifier
+                    .padding(start = 8.dp)
+                    .clip(RoundedCornerShape(50))
+                    .border(1.dp, RenzoColors.Border, RoundedCornerShape(50))
+                    .pressable(50.dp) { onRows(rows.map { it.copy(isSelected = !all) }) }
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun TableHeadText(text: String, modifier: Modifier, align: TextAlign = TextAlign.Start) {
+    Text(
+        text.uppercase(),
+        fontSize = 10.sp,
+        fontWeight = FontWeight.SemiBold,
+        letterSpacing = 1.sp,
+        color = Cmd.FgDim,
+        textAlign = align,
+        modifier = modifier,
+    )
+}
+
+/** .src-trow: checkbox / 32x48 cover / name + flag / chapter cell. */
+@Composable
+private fun SourceTableRow(row: ConfirmRow, baseUrl: String, onToggle: () -> Unit) {
+    val active = row.isSelected
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(
+                if (active) {
+                    Modifier
+                        .background(
+                            Brush.horizontalGradient(
+                                0f to RenzoColors.Primary.copy(alpha = 0.06f),
+                                0.6f to Color.Transparent,
+                            ),
+                        )
+                        .drawBehind { drawRect(RenzoColors.Primary, size = Size(2.dp.toPx(), size.height)) }
+                } else {
+                    Modifier
+                },
+            )
+            .pressable(0.dp, onToggle)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+    ) {
+        Box(Modifier.width(24.dp)) { CheckBox(active) }
+        MiniCover(row, baseUrl, Modifier.padding(start = 12.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(start = 12.dp).weight(1f),
+        ) {
+            Text(
+                row.provider,
+                fontSize = 13.sp,
+                color = Cmd.Fg,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            Text(flagForLanguage(row.lang), fontSize = 12.sp, modifier = Modifier.padding(start = 10.dp))
+            if (row.scanlator.isNotBlank() && row.scanlator != row.provider) {
+                Text(
+                    "· ${row.scanlator}",
+                    fontSize = 10.sp,
+                    color = RenzoColors.MutedForeground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(start = 10.dp),
+                )
+            }
+        }
+        Column(horizontalAlignment = Alignment.End, modifier = Modifier.width(90.dp)) {
+            Text(
+                "${row.chapterCount} ch",
+                fontFamily = MonoFamily,
+                fontSize = 11.5.sp,
+                color = Cmd.FgMuted.copy(alpha = 0.5f),
+            )
+            row.maxChapter?.let {
+                Text("up to ${formatChapter(it)}", fontFamily = MonoFamily, fontSize = 10.sp, color = Cmd.FgDim, maxLines = 1)
+            }
+            if (row.decimalChapters > 0) {
+                Text("${row.decimalChapters} decimal", fontFamily = MonoFamily, fontSize = 10.sp, color = Cmd.FgDim, maxLines = 1)
+            }
+        }
+    }
+}
+
+/** .src-card: the phone layout of one source. */
+@Composable
+private fun SourceCard(row: ConfirmRow, baseUrl: String, onToggle: () -> Unit) {
+    val active = row.isSelected
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(if (active) RenzoColors.Primary.copy(alpha = 0.15f) else Cmd.Bg2)
+            .pressable(0.dp, onToggle)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+    ) {
+        CheckBox(active)
+        MiniCover(row, baseUrl, Modifier.padding(start = 10.dp))
+        Column(modifier = Modifier.padding(start = 10.dp).weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    row.provider,
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Cmd.Fg,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                Text(flagForLanguage(row.lang), fontSize = 12.sp, modifier = Modifier.padding(start = 8.dp))
+                if (row.scanlator.isNotBlank() && row.scanlator != row.provider) {
+                    Text(
+                        "· ${row.scanlator}",
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = Cmd.FgMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(start = 8.dp),
+                    )
+                }
+            }
+            val num = SpanStyle(color = Cmd.Fg, fontWeight = FontWeight.Bold)
+            val sep = SpanStyle(color = Cmd.FgMuted.copy(alpha = 0.4f))
+            Text(
+                buildAnnotatedString {
+                    append(row.lang.uppercase())
+                    withStyle(sep) { append("  ·  ") }
+                    withStyle(num) { append(row.chapterCount.toString()) }
+                    append(" chapters")
+                    row.maxChapter?.let {
+                        withStyle(sep) { append("  ·  ") }
+                        append("up to ch ")
+                        withStyle(num) { append(formatChapter(it)) }
+                    }
+                    if (row.decimalChapters > 0) {
+                        withStyle(sep) { append("  ·  ") }
+                        withStyle(num) { append(row.decimalChapters.toString()) }
+                        append(" decimal")
+                    }
+                },
+                fontFamily = MonoFamily,
+                fontSize = 11.sp,
+                color = Cmd.FgMuted,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun MiniCover(row: ConfirmRow, baseUrl: String, modifier: Modifier) {
+    Box(
+        modifier
+            .width(32.dp)
+            .height(48.dp)
+            .clip(RoundedCornerShape(3.dp))
+            .background(Brush.linearGradient(listOf(Cmd.Bg2, Cmd.Bg1)))
+            .border(1.dp, Color.White.copy(alpha = 0.06f), RoundedCornerShape(3.dp)),
+    ) {
+        if (!row.thumbnailUrl.isNullOrBlank()) {
+            AsyncImage(
+                model = absoluteUrl(baseUrl, row.thumbnailUrl),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        Box(
+            Modifier.matchParentSize().background(
+                Brush.verticalGradient(0.55f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.45f)),
+            ),
+        )
+    }
+}
+
+/** The shadcn Switch (h-5 w-9) with its text-xs label; the label toggles too. */
+@Composable
+private fun LabeledSwitch(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.clip(RoundedCornerShape(50)).pressable(50.dp) { onChange(!checked) },
+    ) {
+        val thumbX by animateDpAsState(if (checked) 16.dp else 0.dp)
+        Box(
+            contentAlignment = Alignment.CenterStart,
+            modifier = Modifier
+                .width(36.dp)
+                .height(20.dp)
+                .clip(RoundedCornerShape(50))
+                .background(if (checked) RenzoColors.Primary else RenzoColors.Secondary)
+                .padding(2.dp),
+        ) {
+            Box(
+                Modifier
+                    .offset(x = thumbX)
+                    .size(16.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(RenzoColors.Background),
+            )
+        }
+        Text(label, fontSize = 12.sp, color = Cmd.Fg, modifier = Modifier.padding(start = 6.dp, end = 2.dp))
+    }
+}
+
+/** "More options": Storage Path + Category (add mode only, as on the web). */
+@Composable
+private fun MoreOptions(
+    titleRow: ConfirmRow,
+    augmented: JsonObject,
+    storagePath: String?,
+    onStoragePath: (String) -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    val categories = remember(augmented) {
+        runCatching {
+            augmented["categories"]?.jsonArray?.mapNotNull { it.jsonPrimitive.content.takeIf(String::isNotBlank) }
+        }.getOrNull().orEmpty()
+    }
+    val useCategories = runCatching { augmented["useCategoriesForPath"]?.jsonPrimitive?.content == "true" }
+        .getOrNull() == true
+    val basePath = runCatching { augmented["storageFolderPath"]?.jsonPrimitive?.content }.getOrNull().orEmpty()
+    var category by remember(titleRow.index, categories) {
+        mutableStateOf(titleRow.type.takeIf { it in categories } ?: categories.firstOrNull().orEmpty())
+    }
+    // The web recomputes the path whenever the title source or category
+    // changes; a hand edit holds until one of those does.
+    LaunchedEffect(titleRow.index, titleRow.suggestedFilename, category) {
+        if (basePath.isBlank() || titleRow.suggestedFilename.isBlank()) return@LaunchedEffect
+        val sep = if ('\\' in basePath) "\\" else "/"
+        onStoragePath(
+            if (categories.isNotEmpty() && useCategories && category.isNotBlank()) {
+                "$basePath$sep$category$sep${titleRow.suggestedFilename}"
+            } else {
+                "$basePath$sep${titleRow.suggestedFilename}"
+            },
+        )
+    }
+    val arrow by animateFloatAsState(if (open) 180f else 0f)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .padding(top = 16.dp)
+            .clip(RoundedCornerShape(6.dp))
+            .pressable(6.dp) { open = !open }
+            .padding(vertical = 2.dp),
+    ) {
+        Icon(
+            Icons.Filled.KeyboardArrowDown,
+            contentDescription = null,
+            tint = RenzoColors.MutedForeground,
+            modifier = Modifier.size(14.dp).rotate(arrow),
+        )
+        Text("More options", fontSize = 12.sp, color = RenzoColors.MutedForeground, modifier = Modifier.padding(start = 6.dp))
+    }
+    if (!open) return
+    Column(modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
+        Text("Storage Path", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Cmd.Fg)
+        BasicTextField(
+            value = storagePath ?: basePath,
+            onValueChange = { onStoragePath(it.oneLine()) },
+            singleLine = true,
+            textStyle = TextStyle(fontSize = 13.sp, color = RenzoColors.Foreground),
+            cursorBrush = SolidColor(RenzoColors.Foreground),
+            modifier = Modifier
+                .padding(top = 4.dp)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(6.dp))
+                .background(RenzoColors.Card)
+                .border(1.dp, RenzoColors.Border, RoundedCornerShape(6.dp))
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+        )
+        if (categories.isNotEmpty()) {
+            Text(
+                "Category",
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+                color = Cmd.Fg,
+                modifier = Modifier.padding(top = 10.dp),
+            )
+            var menu by remember { mutableStateOf(false) }
+            Box(Modifier.padding(top = 4.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .widthIn(min = 192.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(RenzoColors.Card)
+                        .border(1.dp, RenzoColors.Border, RoundedCornerShape(6.dp))
+                        .pressable(6.dp) { menu = true }
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                ) {
+                    Text(
+                        category.ifBlank { "Select category" },
+                        fontSize = 13.sp,
+                        color = RenzoColors.Foreground,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    Icon(
+                        Icons.Filled.KeyboardArrowDown,
+                        contentDescription = null,
+                        tint = RenzoColors.MutedForeground,
+                        modifier = Modifier.padding(start = 8.dp).size(16.dp),
+                    )
+                }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = RenzoColors.Popover) {
+                    categories.forEach { c ->
+                        DropdownMenuItem(
+                            text = { Text(c, fontSize = 13.sp, color = RenzoColors.Foreground) },
+                            onClick = {
+                                category = c
+                                menu = false
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Click on touch/mouse; focus ring + D-pad select on TV. */
+@Composable
+private fun Modifier.pressable(radius: Dp, onClick: () -> Unit): Modifier {
+    if (!LocalIsTv.current) return this.clickable(onClick = onClick)
+    val focus = rememberFocusState()
+    return this.focusRing(focus.focused, radius).tvClickable(onFocused = focus::set, onClick = onClick)
 }
 
 // ---------------------------------------------------------------------------
@@ -1218,68 +1905,91 @@ private fun ConfirmStage(
 
 @Composable
 private fun CheckBox(checked: Boolean) {
+    // .src-check: 16px, 3px radius, faint white box; filled primary when on.
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
-            .size(18.dp)
-            .clip(RoundedCornerShape(4.dp))
+            .size(16.dp)
+            .clip(RoundedCornerShape(3.dp))
+            .background(if (checked) RenzoColors.Primary else Color.White.copy(alpha = 0.03f))
             .border(
                 1.dp,
-                if (checked) RenzoColors.Primary else RenzoColors.Border,
-                RoundedCornerShape(4.dp),
-            )
-            .background(if (checked) RenzoColors.Primary else Color.Transparent),
+                if (checked) RenzoColors.Primary else Color.White.copy(alpha = 0.22f),
+                RoundedCornerShape(3.dp),
+            ),
     ) {
         if (checked) {
             Icon(
                 Icons.Filled.Check,
                 contentDescription = null,
-                tint = RenzoColors.PrimaryForeground,
-                modifier = Modifier.size(12.dp),
+                tint = Color.White,
+                modifier = Modifier.size(11.dp),
             )
         }
     }
 }
 
 @Composable
-private fun ToggleChip(label: String, active: Boolean, onClick: () -> Unit) {
-    val isTv = LocalIsTv.current
-    val focus = rememberFocusState()
+private fun CenteredNote(text: String) {
+    // .res-list > p: 13px muted, centred, 24px down from the top.
     Text(
-        label,
-        style = MaterialTheme.typography.labelSmall,
-        color = if (active) RenzoColors.PrimaryForeground else RenzoColors.MutedForeground,
-        modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .border(
-                1.dp,
-                if (active) RenzoColors.Primary else RenzoColors.Border,
-                RoundedCornerShape(50),
-            )
-            // Filled = this source owns Storage/Cover/Title/Status (state);
-            // the ring is focus. Both stay readable together.
-            .background(if (active) RenzoColors.Primary else Color.Transparent)
-            .then(
-                if (isTv) {
-                    Modifier
-                        .focusRing(focus.focused, 50.dp)
-                        .tvClickable(onFocused = focus::set, onClick = onClick)
-                } else {
-                    Modifier.clickable(onClick = onClick)
-                },
-            )
-            .padding(horizontal = if (isTv) 14.dp else 10.dp, vertical = if (isTv) 8.dp else 4.dp),
+        text,
+        fontSize = 13.sp,
+        color = Cmd.FgMuted,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 24.dp),
     )
 }
 
+/** .src-badge: tiny boxed uppercase source name. */
 @Composable
-private fun CenteredNote(text: String) {
+private fun SrcBadge(provider: String) {
+    Text(
+        provider.uppercase(),
+        fontSize = 10.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 0.4.sp,
+        color = Cmd.Fg,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier
+            .clip(RoundedCornerShape(4.dp))
+            .background(Color.White.copy(alpha = 0.05f))
+            .border(1.dp, Cmd.Border, RoundedCornerShape(4.dp))
+            .padding(horizontal = 7.dp, vertical = 2.dp),
+    )
+}
+
+/** The ::after sheen on the web's covers: a soft top highlight, a darker foot. */
+@Composable
+private fun CoverSheen(modifier: Modifier, bottom: Float) {
     Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier.fillMaxWidth().fillMaxHeight().padding(24.dp),
-    ) {
-        Text(text, style = MaterialTheme.typography.bodyMedium, color = RenzoColors.MutedForeground)
-    }
+        modifier
+            .background(
+                Brush.verticalGradient(
+                    0f to Color.White.copy(alpha = 0.08f),
+                    0.35f to Color.Transparent,
+                ),
+            )
+            .background(
+                Brush.verticalGradient(
+                    0.5f to Color.Transparent,
+                    1f to Color.Black.copy(alpha = bottom),
+                ),
+            ),
+    )
+}
+
+/** The web's `--as-*` command-card palette (globals.css). */
+private object Cmd {
+    val Glass = Color(0xB8121216)       // hsla(240 10% 8% / 0.72)
+    val Bg1 = Color(0xFF0E0E11)         // --as-bg-1: 240 9% 6%
+    val Bg2 = Color(0xFF131316)         // --as-bg-2: 240 8% 8%
+    val Fg = Color(0xFFFAFAFA)          // --as-fg: 0 0% 98%
+    val FgMuted = Color(0xFFA3A3A3)     // --as-fg-muted: 0 0% 64%
+    val FgDim = Color(0xFF757575)       // --as-fg-dim: 0 0% 46%
+    val Border = Color(0x0FFFFFFF)      // --as-border: white 6%
+    val BorderStrong = Color(0x1FFFFFFF) // --as-border-strong: white 12%
 }
 
 // ---------------------------------------------------------------------------
@@ -1342,6 +2052,14 @@ private fun buildConfirmRows(response: JsonObject): List<ConfirmRow> {
                 .getOrNull() ?: 0,
             maxChapter = numbers.maxOrNull(),
             decimalChapters = numbers.count { it != kotlin.math.floor(it) },
+            author = str("author"),
+            artist = str("artist"),
+            genres = runCatching {
+                obj["genre"]?.jsonArray?.mapNotNull { it.jsonPrimitive.content.takeIf(String::isNotBlank) }
+            }.getOrNull().orEmpty(),
+            description = str("description"),
+            suggestedFilename = str("suggestedFilename"),
+            type = str("type"),
             // At least one row must be selected — default to every returned
             // source, with the preferred one owning storage/cover/title/status.
             isSelected = true,
@@ -1414,6 +2132,7 @@ private fun buildSubmitPayload(
     original: JsonObject,
     rows: List<ConfirmRow>,
     existingSeriesId: String? = null,
+    storagePath: String? = null,
 ): JsonObject {
     val series = original["series"]?.let { runCatching { it.jsonArray }.getOrNull() } ?: JsonArray(emptyList())
     val byIndex = rows.associateBy { it.index }
@@ -1434,6 +2153,8 @@ private fun buildSubmitPayload(
     return JsonObject(
         original.toMutableMap().apply {
             put("series", JsonArray(updated))
+            // web handleSubmit: formState.storagePath || the server's own.
+            if (!storagePath.isNullOrBlank()) put("storageFolderPath", JsonPrimitive(storagePath))
             // Name the target explicitly in add-sources mode; the server then
             // skips its fuzzy library match entirely.
             if (existingSeriesId != null) {

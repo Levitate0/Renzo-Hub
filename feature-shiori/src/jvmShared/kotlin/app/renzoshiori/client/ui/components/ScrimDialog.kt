@@ -10,6 +10,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -46,7 +48,16 @@ fun ScrimDialog(
                         onClick = onDismiss,
                     ),
             )
-            Box(modifier = Modifier.align(contentAlignment), content = content)
+            // The content swallows taps that land between its own controls
+            // (padding, gaps between rows). Without this they fell through to
+            // the scrim behind and closed the dialog: on a phone, tapping
+            // just beside a tag in the tag filter dismissed it.
+            Box(
+                modifier = Modifier
+                    .align(contentAlignment)
+                    .pointerInput(Unit) { detectTapGestures { } },
+                content = content,
+            )
         }
     }
 }

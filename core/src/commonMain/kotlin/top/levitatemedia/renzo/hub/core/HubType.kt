@@ -13,3 +13,12 @@ import androidx.compose.ui.text.font.FontFamily
  * from the classpath (desktopMain/resources/font).
  */
 expect val GeistFamily: FontFamily
+
+/**
+ * Fraunces and JetBrains Mono (both OFL): the web's editorial serif and mono
+ * (`--font-fraunces` / `--font-jetbrains-mono` in Shiori's layout.tsx), used by
+ * the Add Series command card. Latin static instances cut from the web build's
+ * own variable fonts (400/500/600).
+ */
+expect val FrauncesFamily: FontFamily
+expect val MonoFamily: FontFamily
