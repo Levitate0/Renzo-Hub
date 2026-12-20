@@ -4,6 +4,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -25,7 +26,19 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import top.levitatemedia.renzo.tv.ui.kit.LocalIsTv
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -118,6 +131,11 @@ fun LoginScreen(app: AppServices, onBackToPicker: (() -> Unit)? = null, onChange
     var notice by remember { mutableStateOf<String?>(null) }
     var setupRequired by remember { mutableStateOf(false) }
     var attempt by remember { mutableStateOf(0) }
+    // With a remote there's no tap to place the cursor, so land on the first field.
+    val usernameRequester = remember { FocusRequester() }
+    LaunchedEffect(isTv) {
+        if (isTv) runCatching { usernameRequester.requestFocus() }
+    }
 
     fun submit() {
         if (busy) return
@@ -194,248 +212,175 @@ fun LoginScreen(app: AppServices, onBackToPicker: (() -> Unit)? = null, onChange
         }
     }
 
-    GateCard(isTv = app.isTv) {
-        // ── header: banner + description (Shiori AuthCardHeader) ──
-        GateBanner()
-        Text(
-            "Enter your credentials to log in",
-            color = RenzoColors.MutedForeground,
-            fontSize = 14.sp,
-            lineHeight = 20.sp,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(Modifier.height(4.dp))
-
-        if (setupRequired) {
-            GateNoticeBox(
-                "This server has no accounts yet — open it in a web browser to finish setup first.",
-            )
+    // Laid out exactly like the Shiori half's LoginCard (AuthCardHeader +
+    // AuthCardContent); only the banner and Renzo's own links differ.
+    GatePage(isTv = app.isTv) {
+        GateHeader {
+            GateBanner()
+            GateDescription("Enter your credentials to log in")
         }
-        if (error != null) {
-            GateErrorBox(error ?: "")
-        } else if (notice != null) {
-            GateNoticeBox(notice ?: "")
-        }
+        GateContent {
+            // Plain http: the password below goes out unencrypted — say so.
+            if (app.prefs.serverUrl?.let(::isCleartextServer) == true) {
+                GateErrorBox("Not secure: this server is reached over http://, so your password is sent unencrypted.")
+                Spacer(Modifier.height(16.dp))
+            }
+            if (setupRequired) {
+                GateNoticeBox("This server has no accounts yet — open it in a web browser to finish setup first.")
+                Spacer(Modifier.height(16.dp))
+            }
+            if (error != null) {
+                GateErrorBox(error ?: "")
+                Spacer(Modifier.height(16.dp))
+            } else if (notice != null) {
+                GateNoticeBox(notice ?: "")
+                Spacer(Modifier.height(16.dp))
+            }
 
-        // ── labelled fields (Shiori AuthLabel + AuthInput) ──
-        Column(Modifier.fillMaxWidth()) {
             GateLabel("Username")
             Spacer(Modifier.height(8.dp))
             GateTextField(
                 value = username,
                 onValueChange = { username = it; error = null },
                 placeholder = "Enter your username",
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Text,
-                    imeAction = ImeAction.Next,
-                ),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Next),
                 keyboardActions = KeyboardActions.Default,
+                modifier = Modifier.focusRequester(usernameRequester),
             )
-        }
-        Column(Modifier.fillMaxWidth()) {
+            Spacer(Modifier.height(16.dp))
+
             GateLabel("Password")
             Spacer(Modifier.height(8.dp))
             GateTextField(
                 value = password,
                 onValueChange = { password = it; error = null },
                 placeholder = "Enter your password",
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Password,
-                    imeAction = ImeAction.Go,
-                ),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Go),
                 keyboardActions = KeyboardActions(onGo = { submit() }),
                 visualTransformation = PasswordVisualTransformation(),
             )
-        }
+            Spacer(Modifier.height(16.dp))
 
-        RememberRow(rememberMe) { rememberMe = !rememberMe }
-        GateButton(label = if (busy) "Logging in…" else "Log in", enabled = !busy) { submit() }
+            GateCheckboxRow(rememberMe, "Remember me") { rememberMe = !rememberMe }
+            Spacer(Modifier.height(16.dp))
 
-        ForgotPasswordLink(enabled = !busy) { forgot() }
-        GateLinkRow("I have the reset link", enabled = !busy) { route = AuthRoute.Reset }
-        GateLinkRow("Have an invite link? Create your account", enabled = !busy) { route = AuthRoute.Invite }
-        if (onChangeServer != null) {
-            GateLinkRow("Use a different server", onClick = onChangeServer)
-        }
-        if (onBackToPicker != null) {
-            GateLinkRow("Back to app picker", onClick = onBackToPicker)
-        }
-        app.prefs.serverUrl?.let {
-            // Plain http: the password below goes out unencrypted — say so.
-            val insecure = isCleartextServer(it)
-            Text(
-                if (insecure) "Not secure · $it" else it,
-                color = if (insecure) RenzoColors.Destructive else RenzoColors.MutedForeground,
-                fontSize = 11.sp,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            GateButton(label = if (busy) "Logging in..." else "Log in", enabled = !busy) { submit() }
+            Spacer(Modifier.height(16.dp))
+
+            GateLinkRow("Forgot password?", enabled = !busy) { forgot() }
+            GateLinkRow("I have the reset link", enabled = !busy) { route = AuthRoute.Reset }
+            GateLinkRow("Have an invite link? Create your account", enabled = !busy) { route = AuthRoute.Invite }
+            if (onChangeServer != null) {
+                GateLinkRow("Use a different server", onClick = onChangeServer)
+            }
+            if (onBackToPicker != null) {
+                GateLinkRow("Back to app picker", onClick = onBackToPicker)
+            }
         }
     }
 }
 
 private enum class AuthRoute { Login, Reset, Invite }
 
-/** Centred link row (Shiori AuthLinkRow) — shared by both gates. */
-@Composable
-internal fun GateLinkRow(text: String, enabled: Boolean = true, onClick: () -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Text(
-            text,
-            color = if (focused) RenzoColors.Foreground else RenzoColors.MutedForeground,
-            fontSize = 14.sp,
-            textDecoration = if (focused) TextDecoration.Underline else null,
-            modifier = Modifier
-                .clip(RoundedCornerShape(8.dp))
-                .focusRing(focused, 8.dp)
-                .let { m -> if (enabled) m.tvClickable(onFocused = { f -> focused = f }, onClick = onClick) else m.alpha(0.5f) }
-                .padding(horizontal = 4.dp, vertical = 2.dp),
-        )
-    }
-}
+// --- Gate kit: the Shiori half's AuthUi.kt, transliterated piece for piece --
+// (separate module, so its own copy). Same numbers: max-w-md 448, mx-4 16,
+// p-6 24, header space-y-3 12, h-9 controls, rounded-md 6, rounded-xl 12.
 
-/** "Forgot password?" — Shiori AuthLinkRow: centred, muted, underline on focus. */
-@Composable
-private fun ForgotPasswordLink(enabled: Boolean, onClick: () -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Text(
-            "Forgot password?",
-            color = if (focused) RenzoColors.Foreground else RenzoColors.MutedForeground,
-            fontSize = 14.sp,
-            textDecoration = if (focused) TextDecoration.Underline else null,
-            modifier = Modifier
-                .clip(RoundedCornerShape(8.dp))
-                .focusRing(focused, 8.dp)
-                .let { m -> if (enabled) m.tvClickable(onFocused = { f -> focused = f }, onClick = onClick) else m.alpha(0.5f) }
-                .padding(horizontal = 4.dp, vertical = 2.dp),
-        )
-    }
-}
+private val ControlShape = RoundedCornerShape(6.dp)
+private val CardShape = RoundedCornerShape(12.dp)
 
-/** "Remember me" — Shiori AuthCheckboxRow: 16dp rounded-4 primary box + text-sm. */
+/** AuthPageScaffold + AuthCard: centred card column; TV scales to fit instead of scrolling. */
 @Composable
-private fun RememberRow(checked: Boolean, onToggle: () -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    Row(
-        Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .focusRing(focused, 8.dp)
-            .tvClickable(onFocused = { focused = it }, onClick = onToggle)
-            .padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Box(
-            Modifier
-                .size(16.dp)
-                .clip(RoundedCornerShape(4.dp))
-                .background(if (checked) RenzoColors.Primary else Color.Transparent, RoundedCornerShape(4.dp))
-                .border(1.dp, if (checked) RenzoColors.Primary else RenzoColors.Border, RoundedCornerShape(4.dp)),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (checked) {
-                Icon(
-                    Icons.Outlined.Check,
-                    contentDescription = null,
-                    tint = RenzoColors.PrimaryForeground,
-                    modifier = Modifier.size(12.dp),
-                )
+internal fun GatePage(isTv: Boolean, content: @Composable ColumnScope.() -> Unit) {
+    // The gates sit outside AppRoot's provider, so supply it here.
+    CompositionLocalProvider(LocalIsTv provides isTv) {
+        TvGateFit(isTv) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(RenzoColors.Background)
+                    // Edge-to-edge window: adjustResize is off, so lift above the IME.
+                    .imePadding()
+                    .verticalScroll(rememberScrollState())
+                    // The panel crops roughly 5% of every edge.
+                    .padding(vertical = if (isTv) 27.dp else 24.dp, horizontal = if (isTv) 48.dp else 0.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(Modifier.widthIn(max = 448.dp).fillMaxWidth().padding(horizontal = 16.dp)) {
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(CardShape)
+                            .background(RenzoColors.Card)
+                            .border(1.dp, RenzoColors.Border, CardShape),
+                        content = content,
+                    )
+                }
             }
         }
-        Text("Remember me", color = RenzoColors.MutedForeground, fontSize = 14.sp)
     }
 }
 
-// --- Gate pieces, matched to Shiori's AuthUi (shared with ConnectScreen) -----
-
-/**
- * The auth-gate card — gate-shell.tsx verbatim (as of 2026-08-14): CENTRED on
- * both axes, scroll on the outer layer so a card taller than the viewport
- * keeps its top edge reachable; max-w-md rounded-xl bordered bg-card p-6
- * column with gap-3.
- */
+/** The single-column gate card the reset / invite / pairing screens use. */
 @Composable
 internal fun GateCard(isTv: Boolean, content: @Composable ColumnScope.() -> Unit) {
-    // A 1080p television reports only ~540dp of height (and the panel's
-    // overscan crops the edges on top of that), so the web-parity card
-    // overflowed the screen there. Same cure as the Shiori half's auth pages:
-    // on TV the whole page SCALES down to fit (TvFit) instead of scrolling —
-    // there is nothing to flick with — plus overscan margins. Touch/desktop
-    // keep the scroller and the 1:1 metrics.
-    TvGateFit(isTv) {
+    GatePage(isTv) {
         Column(
-            Modifier
-                .fillMaxSize()
-                .background(RenzoColors.Background)
-                // The hub window is edge-to-edge (decorFitsSystemWindows =
-                // false), so adjustResize does NOT shrink the window for the
-                // keyboard — without this inset the IME simply paints over
-                // the focused field.
-                .imePadding()
-                // The scroller stays on TV too: TvFit means it's inert
-                // normally, but when the keyboard eats half the height it is
-                // what lets the focused field bring itself into view.
-                .verticalScroll(rememberScrollState())
-                // TV: the panel crops roughly 5% of every edge (Shiori's
-                // AuthPageScaffold uses the same margins).
-                .padding(
-                    horizontal = if (isTv) 48.dp else 16.dp,
-                    vertical = if (isTv) 27.dp else 32.dp,
-                ),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Column(
-                Modifier
-                    .widthIn(max = 448.dp)
-                    .fillMaxWidth(),
-            ) {
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(RenzoColors.Card, RoundedCornerShape(12.dp))
-                        .border(1.dp, RenzoColors.Border, RoundedCornerShape(12.dp))
-                        .padding(24.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    content = content,
-                )
-            }
-        }
+            Modifier.fillMaxWidth().padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            content = content,
+        )
     }
+}
+
+/** AuthCardHeader(spacing = 12.dp) — `p-6 space-y-3`. */
+@Composable
+internal fun GateHeader(content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+}
+
+/** AuthCardContent — `p-6 pt-0`. */
+@Composable
+internal fun GateContent(content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 24.dp), content = content)
 }
 
 /** TV: lay the gate out at a lower density so it fits the panel; else 1:1.
- *  720dp covers the tallest gate (login with every link row — reset and
- *  invite doors included — plus the server line). */
+ *  720dp covers the tallest gate (login with every link row). */
 @Composable
 private fun TvGateFit(isTv: Boolean, content: @Composable () -> Unit) {
-    if (isTv) {
-        top.levitatemedia.renzo.hub.core.TvFit(designHeightDp = 720) { content() }
-    } else {
-        content()
-    }
+    if (isTv) top.levitatemedia.renzo.hub.core.TvFit(designHeightDp = 720) { content() } else content()
 }
 
-/** GateBanner — gate-shell.tsx: Renzo's wordmark at ITS OWN size, w-48 mx-auto mb-1. */
+/** The banner slot of Shiori's login: `w-64 max-w-full`, shaped like Shiori's
+ *  banner (1221×573) so Renzo's squarer wordmark fits it at the same height. */
 @Composable
 internal fun GateBanner() {
-    val painter = painterResource(Res.drawable.renzo_wordmark)
-    val ratio = painter.intrinsicSize.let { if (it.height > 0f) it.width / it.height else 3f }
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Image(
-            painter = painter,
+            painter = painterResource(Res.drawable.renzo_wordmark),
             contentDescription = "Renzo",
             contentScale = ContentScale.Fit,
-            modifier = Modifier.width(192.dp).height(192.dp / ratio),
+            modifier = Modifier.widthIn(max = 256.dp).fillMaxWidth().aspectRatio(1221f / 573f),
         )
     }
 }
 
-/** Label — Shiori AuthLabel: `text-sm font-medium leading-none`. */
+/** AuthCardDescription — `text-sm text-muted-foreground text-center`. */
+@Composable
+internal fun GateDescription(text: String) {
+    Text(
+        text,
+        color = RenzoColors.MutedForeground,
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
+        textAlign = TextAlign.Center,
+        style = MaterialTheme.typography.bodyMedium,
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+/** AuthLabel — `text-sm font-medium leading-none`. */
 @Composable
 internal fun GateLabel(text: String) {
     Text(
@@ -443,38 +388,27 @@ internal fun GateLabel(text: String) {
         color = RenzoColors.Foreground,
         fontSize = 14.sp,
         fontWeight = FontWeight.Medium,
+        style = MaterialTheme.typography.labelLarge,
     )
 }
 
-/** Error well — gate-shell.tsx GateError: `rounded-md bg-red-950 p-3 text-sm text-red-500`. */
+/** AuthErrorBox — `p-3 text-sm text-red-500 bg-red-950 rounded-md`. */
 @Composable
 internal fun GateErrorBox(message: String) {
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .background(Color(0xFF450A0A)) // red-950
-            .padding(12.dp),
-    ) {
-        Text(message, color = RenzoColors.Red500, fontSize = 14.sp, lineHeight = 20.sp)
+    Box(Modifier.fillMaxWidth().clip(ControlShape).background(Color(0xFF450A0A)).padding(12.dp)) {
+        Text(message, color = RenzoColors.Red500, fontSize = 14.sp, lineHeight = 20.sp, style = MaterialTheme.typography.bodyMedium)
     }
 }
 
-/** Notice well — Shiori AuthNoticeBox: rounded-md bg-muted, p-3. */
+/** AuthNoticeBox — `p-3 text-sm rounded-md bg-muted text-muted-foreground`. */
 @Composable
 internal fun GateNoticeBox(message: String) {
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .background(RenzoColors.Muted)
-            .padding(12.dp),
-    ) {
-        Text(message, color = RenzoColors.MutedForeground, fontSize = 14.sp, lineHeight = 20.sp)
+    Box(Modifier.fillMaxWidth().clip(ControlShape).background(RenzoColors.Muted).padding(12.dp)) {
+        Text(message, color = RenzoColors.MutedForeground, fontSize = 14.sp, lineHeight = 20.sp, style = MaterialTheme.typography.bodyMedium)
     }
 }
 
-/** Gate input — Shiori AuthInput: min-h-36, rounded-8, transparent bg, 1dp border. */
+/** AuthInput — `h-9 rounded-md border px-3 py-1 text-sm`; TV adds the 3dp ring. */
 @Composable
 internal fun GateTextField(
     value: String,
@@ -485,61 +419,140 @@ internal fun GateTextField(
     visualTransformation: VisualTransformation = VisualTransformation.None,
     // web `disabled:opacity-60` — the invite gate's preset (locked) username.
     enabled: Boolean = true,
+    modifier: Modifier = Modifier,
 ) {
     var focused by remember { mutableStateOf(false) }
-    Box(
-        Modifier
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        enabled = enabled,
+        singleLine = true,
+        textStyle = MaterialTheme.typography.bodyMedium.copy(color = RenzoColors.Foreground, fontSize = 14.sp),
+        cursorBrush = SolidColor(RenzoColors.Foreground),
+        visualTransformation = visualTransformation,
+        keyboardOptions = keyboardOptions,
+        keyboardActions = keyboardActions,
+        modifier = modifier
             .fillMaxWidth()
             .let { if (enabled) it else it.alpha(0.6f) }
             .heightIn(min = 36.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .focusRing(focused, 8.dp)
-            .border(1.dp, if (focused) RenzoColors.Primary else RenzoColors.Border, RoundedCornerShape(8.dp))
+            .onFocusChanged { focused = it.isFocused }
+            .clip(ControlShape)
+            .border(1.dp, if (focused) RenzoColors.Primary else RenzoColors.Border, ControlShape)
+            .focusRing(LocalIsTv.current && focused, 6.dp)
             .padding(horizontal = 12.dp, vertical = 8.dp),
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
-            enabled = enabled,
-            modifier = Modifier
-                .fillMaxWidth()
-                .onFocusChanged { focused = it.isFocused },
-            textStyle = TextStyle(color = RenzoColors.Foreground, fontSize = 14.sp, fontFamily = top.levitatemedia.renzo.hub.core.GeistFamily),
-            keyboardOptions = keyboardOptions,
-            keyboardActions = keyboardActions,
-            singleLine = true,
-            visualTransformation = visualTransformation,
-            cursorBrush = SolidColor(RenzoColors.Foreground),
-            decorationBox = { inner ->
-                Box {
-                    if (value.isEmpty()) {
-                        Text(placeholder, color = RenzoColors.MutedForeground, fontSize = 14.sp)
-                    }
-                    inner()
+        decorationBox = { inner ->
+            Box(contentAlignment = Alignment.CenterStart) {
+                if (value.isEmpty()) {
+                    Text(placeholder, color = RenzoColors.MutedForeground, fontSize = 14.sp, style = MaterialTheme.typography.bodyMedium)
                 }
-            },
+                inner()
+            }
+        },
+    )
+}
+
+/** AuthPrimaryButton — Button variant="default", full width. */
+@Composable
+internal fun GateButton(label: String, enabled: Boolean = true, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        shape = MaterialTheme.shapes.small,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = RenzoColors.Primary,
+            contentColor = RenzoColors.PrimaryForeground,
+            disabledContainerColor = RenzoColors.Primary.copy(alpha = 0.5f),
+            disabledContentColor = RenzoColors.PrimaryForeground.copy(alpha = 0.5f),
+        ),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 36.dp)
+            .onFocusChanged { focused = it.isFocused }
+            .focusRing(LocalIsTv.current && focused, 8.dp),
+    ) {
+        Text(label, fontSize = 14.sp, fontWeight = FontWeight.Medium, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+/** AuthOutlineButton — Button variant="outline". */
+@Composable
+internal fun GateOutlineButton(label: String, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    OutlinedButton(
+        onClick = onClick,
+        shape = MaterialTheme.shapes.small,
+        border = BorderStroke(1.dp, RenzoColors.Border),
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = RenzoColors.Background,
+            contentColor = RenzoColors.Foreground,
+        ),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 36.dp)
+            .onFocusChanged { focused = it.isFocused }
+            .focusRing(LocalIsTv.current && focused, 8.dp),
+    ) {
+        Text(label, fontSize = 14.sp, fontWeight = FontWeight.Medium, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+/** AuthCheckboxRow — shadcn Checkbox (`h-4 w-4 rounded-sm border-primary`) + its label. */
+@Composable
+private fun GateCheckboxRow(checked: Boolean, label: String, onToggle: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    val isTv = LocalIsTv.current
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier
+            .clip(ControlShape)
+            .focusRing(isTv && focused, 6.dp)
+            .gateClickable(isTv, { focused = it }, onToggle)
+            .padding(vertical = 4.dp),
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(16.dp)
+                .clip(RoundedCornerShape(4.dp))
+                .background(if (checked) RenzoColors.Primary else Color.Transparent)
+                .border(1.dp, RenzoColors.Primary, RoundedCornerShape(4.dp)),
+        ) {
+            if (checked) {
+                Icon(Icons.Filled.Check, contentDescription = null, tint = RenzoColors.PrimaryForeground, modifier = Modifier.size(12.dp))
+            }
+        }
+        Text(label, color = RenzoColors.Foreground, fontSize = 14.sp, style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+/** AuthLinkRow — the muted centred links at the foot of every gate. */
+@Composable
+internal fun GateLinkRow(text: String, enabled: Boolean = true, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    val isTv = LocalIsTv.current
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Text(
+            text,
+            color = if (isTv && focused) RenzoColors.Foreground else RenzoColors.MutedForeground,
+            fontSize = 14.sp,
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier
+                .clip(ControlShape)
+                .focusRing(isTv && focused, 6.dp)
+                .let { m -> if (enabled) m.gateClickable(isTv, { focused = it }, onClick) else m.alpha(0.5f) }
+                .padding(vertical = 6.dp, horizontal = 8.dp),
         )
     }
 }
 
-/** Gate submit — Shiori AuthPrimaryButton: min-h-36, rounded-8, text-sm Medium. */
+/** TV: the focusable D-pad wrapper; touch/desktop: a plain click with no ripple (as Shiori). */
 @Composable
-internal fun GateButton(label: String, enabled: Boolean = true, onClick: () -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = 36.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .focusRing(focused, 8.dp)
-            .background(
-                if (focused) RenzoColors.Primary.copy(alpha = 0.9f) else RenzoColors.Primary,
-                RoundedCornerShape(8.dp),
-            )
-            .let { m -> if (enabled) m.tvClickable(onFocused = { f -> focused = f }, onClick = onClick) else m.alpha(0.5f) },
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(label, color = RenzoColors.PrimaryForeground, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-    }
-}
+private fun Modifier.gateClickable(isTv: Boolean, onFocused: (Boolean) -> Unit, onClick: () -> Unit): Modifier =
+    if (isTv) tvClickable(onFocused = onFocused, onClick = onClick)
+    else clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)

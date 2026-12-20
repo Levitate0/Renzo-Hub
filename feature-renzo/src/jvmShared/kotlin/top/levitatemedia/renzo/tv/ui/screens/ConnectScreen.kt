@@ -2,7 +2,13 @@ package top.levitatemedia.renzo.tv.ui.screens
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
@@ -25,8 +31,8 @@ import top.levitatemedia.renzo.tv.ui.theme.RenzoColors
 
 /**
  * First-run gate: ask for the self-hosted server's address, probe it, save it.
- * Keeps its own copy; the card/field/button styling matches the web auth gates
- * (gate-shell.tsx — see the shared Gate* pieces in LoginScreen.kt).
+ * Keeps its own copy, laid out like the Shiori half's ConnectScreen (the Gate*
+ * kit in LoginScreen.kt is AuthUi.kt transliterated).
  */
 @Composable
 fun ConnectScreen(app: AppServices, onBackToPicker: (() -> Unit)? = null, onConnected: () -> Unit) {
@@ -38,6 +44,11 @@ fun ConnectScreen(app: AppServices, onBackToPicker: (() -> Unit)? = null, onConn
     // https failed but this http:// address answered: offered, never taken silently.
     var insecureOffer by remember { mutableStateOf<String?>(null) }
     var pendingTypedScheme by remember { mutableStateOf(false) }
+    // On a remote there is no tap to place the cursor: land in the one field.
+    val fieldRequester = remember { FocusRequester() }
+    LaunchedEffect(app.isTv) {
+        if (app.isTv) runCatching { fieldRequester.requestFocus() }
+    }
 
     fun submit() {
         if (busy) return
@@ -86,72 +97,65 @@ fun ConnectScreen(app: AppServices, onBackToPicker: (() -> Unit)? = null, onConn
         busy = false
     }
 
-    GateCard(isTv = app.isTv) {
-        GateBanner()
-        Text(
-            "Connect to your Renzo server",
-            color = RenzoColors.Foreground,
-            fontSize = 18.sp,
-            fontWeight = FontWeight.SemiBold,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Text(
-            "Renzo plays from a server you host. Enter its address to get started.",
-            color = RenzoColors.MutedForeground,
-            fontSize = 14.sp,
-            textAlign = TextAlign.Center,
-            lineHeight = 20.sp,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        GateTextField(
-            value = address,
-            onValueChange = { address = it; error = null; insecureOffer = null },
-            placeholder = "e.g. 192.168.1.10:8787",
-            keyboardOptions = KeyboardOptions(
-                keyboardType = KeyboardType.Uri,
-                imeAction = ImeAction.Go,
-            ),
-            keyboardActions = KeyboardActions(onGo = { submit() }),
-        )
-        val offer = insecureOffer
-        if (offer != null) {
-            Text(
-                "Not secure: there's no HTTPS at this address, only $offer. Your password and session " +
-                    "would travel unencrypted, readable by anyone on the network in between. Only " +
-                    "continue for a server on a network you trust.",
-                color = RenzoColors.Destructive,
-                fontSize = 14.sp,
-                lineHeight = 20.sp,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            GateButton(label = "Connect anyway (not secure)") { accept(offer) }
-            GateLinkRow("Cancel") { insecureOffer = null }
-        } else {
-            GateButton(
-                label = if (busy) "Connecting…" else "Connect",
-                enabled = !busy,
-            ) { submit() }
+    // Laid out exactly like the Shiori half's ConnectScreen; only the banner
+    // and the example addresses differ.
+    GatePage(isTv = app.isTv) {
+        GateHeader {
+            GateBanner()
+            GateDescription("Connect to your server")
         }
-        // Reserved status line — mirrors the login gate's GateError slot.
-        Box(Modifier.fillMaxWidth().heightIn(min = 16.dp)) {
-            when {
-                busy -> Text(
-                    "Checking ${pending ?: ""}…",
-                    color = RenzoColors.MutedForeground,
-                    fontSize = 14.sp,
-                    lineHeight = 20.sp,
-                )
-                error != null -> Text(
-                    error ?: "",
-                    color = RenzoColors.Destructive,
-                    fontSize = 14.sp,
-                    lineHeight = 20.sp,
-                )
+        GateContent {
+            error?.let {
+                GateErrorBox(it)
+                Spacer(Modifier.height(16.dp))
             }
-        }
-        if (onBackToPicker != null) {
-            GateLinkRow("Back to app picker", onClick = onBackToPicker)
+
+            GateLabel("Server address")
+            Spacer(Modifier.height(8.dp))
+            GateTextField(
+                value = address,
+                onValueChange = { address = it; error = null; insecureOffer = null },
+                placeholder = "https://renzo.example.com",
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
+                keyboardActions = KeyboardActions(onGo = { submit() }),
+                modifier = Modifier.focusRequester(fieldRequester),
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "e.g. https://renzo.example.com or http://192.168.1.10:8787",
+                color = RenzoColors.MutedForeground,
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+            )
+            Spacer(Modifier.height(16.dp))
+
+            val offer = insecureOffer
+            if (offer != null) {
+                GateErrorBox(
+                    "Not secure: there's no HTTPS at this address, only $offer. Your password and session " +
+                        "would travel unencrypted, readable by anyone on the network in between. Only " +
+                        "continue for a server on a network you trust.",
+                )
+                Spacer(Modifier.height(16.dp))
+                GateOutlineButton("Connect anyway (not secure)") { accept(offer) }
+                Spacer(Modifier.height(8.dp))
+                GateButton(label = "Cancel") { insecureOffer = null }
+            } else {
+                GateButton(
+                    label = if (busy) "Connecting…" else "Connect",
+                    enabled = !busy && address.isNotBlank(),
+                ) { submit() }
+            }
+            if (busy) {
+                Spacer(Modifier.height(16.dp))
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = RenzoColors.Primary, modifier = Modifier.size(28.dp), strokeWidth = 3.dp)
+                }
+            }
+            if (onBackToPicker != null) {
+                Spacer(Modifier.height(16.dp))
+                GateLinkRow("Back to app picker", onClick = onBackToPicker)
+            }
         }
     }
 }
