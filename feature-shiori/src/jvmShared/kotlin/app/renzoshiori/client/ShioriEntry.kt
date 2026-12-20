@@ -230,7 +230,7 @@ private fun SignedInNavHost(
     val link by top.levitatemedia.renzo.hub.core.HubLinks.pending.collectAsState()
     androidx.compose.runtime.LaunchedEffect(link) {
         top.levitatemedia.renzo.hub.core.HubLinks.take(top.levitatemedia.renzo.hub.core.HubTarget.Shiori)
-            ?.let { nav.navigate("series/${it.id}") }
+            ?.let { nav.navigate("series/${it.id}") { launchSingleTop = true } }
     }
 
     // Paint the app in the signed-in user's saved theme (preset + accent from
@@ -273,13 +273,13 @@ private fun SignedInNavHost(
     // shell's narrow panel or the persistent bar's dropdown on any route).
     val handleAccountAction: (AccountAction) -> Unit = { action ->
         when (action) {
-            AccountAction.Account -> nav.navigate("account")
-            AccountAction.Appearance -> nav.navigate("appearance")
-            AccountAction.Users -> nav.navigate("users")
-            AccountAction.ServerSettings -> nav.navigate("server-settings")
-            AccountAction.Trackers -> nav.navigate("trackers")
+            AccountAction.Account -> nav.navigate("account") { launchSingleTop = true }
+            AccountAction.Appearance -> nav.navigate("appearance") { launchSingleTop = true }
+            AccountAction.Users -> nav.navigate("users") { launchSingleTop = true }
+            AccountAction.ServerSettings -> nav.navigate("server-settings") { launchSingleTop = true }
+            AccountAction.Trackers -> nav.navigate("trackers") { launchSingleTop = true }
             AccountAction.Tour -> beginTour(user, section)
-            is AccountAction.ImportSeries -> nav.navigate("import-wizard/${action.titleOnly}")
+            is AccountAction.ImportSeries -> nav.navigate("import-wizard/${action.titleOnly}") { launchSingleTop = true }
             AccountAction.EditProfile -> dialog = AccountDialog.EditProfile
             AccountAction.ChangePassword -> dialog = AccountDialog.ChangePassword
             AccountAction.ImportBackup -> dialog = AccountDialog.ImportBackup
@@ -333,7 +333,7 @@ private fun SignedInNavHost(
                 onAccountAction = handleAccountAction,
                 showSearch = route == "home",
                 liveDownloads = liveDownloads?.value?.values,
-                onOpenSeries = { id -> nav.navigate("series/$id") },
+                onOpenSeries = { id -> nav.navigate("series/$id") { launchSingleTop = true } },
             )
         }
         androidx.compose.foundation.layout.Box(
@@ -343,8 +343,8 @@ private fun SignedInNavHost(
         composable("home") {
             HomeShell(
                 user = user,
-                onOpenSeries = { id -> nav.navigate("series/$id") },
-                onOpenOfflineSeries = { id -> nav.navigate("offline-series/$id") },
+                onOpenSeries = { id -> nav.navigate("series/$id") { launchSingleTop = true } },
+                onOpenOfflineSeries = { id -> nav.navigate("offline-series/$id") { launchSingleTop = true } },
                 section = section,
                 onSectionChange = { section = it },
                 libraryVm = libraryVm,
@@ -356,24 +356,24 @@ private fun SignedInNavHost(
                 onPreviewRead = { mihonId, title ->
                     nav.navigate(
                         "preview/${encodeFilename(mihonId)}/${encodeFilename(title.ifBlank { "Preview" })}",
-                    )
+                    ) { launchSingleTop = true }
                 },
                 onAccountAction = handleAccountAction,
             )
         }
-        composable("appearance") {
-            ConfigRoute("Appearance", "/appearance") { AppearanceScreen(onBack = { nav.popBackStack() }) }
+        composable("appearance") { e ->
+            ConfigRoute("Appearance", "/appearance") { AppearanceScreen(onBack = { nav.backFrom(e) }) }
         }
-        composable("users") {
-            ConfigRoute("Users", "/settings") { UsersScreen(onBack = { nav.popBackStack() }) }
+        composable("users") { e ->
+            ConfigRoute("Users", "/settings") { UsersScreen(onBack = { nav.backFrom(e) }) }
         }
-        composable("server-settings") {
+        composable("server-settings") { e ->
             ConfigRoute("Settings & sources", "/settings") {
-                ServerSettingsScreen(onBack = { nav.popBackStack() })
+                ServerSettingsScreen(onBack = { nav.backFrom(e) })
             }
         }
-        composable("trackers") {
-            ConfigRoute("Trackers", "/settings") { TrackersScreen(onBack = { nav.popBackStack() }) }
+        composable("trackers") { e ->
+            ConfigRoute("Trackers", "/settings") { TrackersScreen(onBack = { nav.backFrom(e) }) }
         }
         composable(
             "import-wizard/{titleOnly}",
@@ -382,7 +382,7 @@ private fun SignedInNavHost(
             ConfigRoute("Import series", "/library") {
                 ImportWizardScreen(
                     titleOnly = entry.arguments!!.read { getBoolean("titleOnly") },
-                    onClose = { nav.popBackStack() },
+                    onClose = { nav.backFrom(entry) },
                 )
             }
         }
@@ -393,8 +393,8 @@ private fun SignedInNavHost(
             val seriesId = entry.arguments!!.read { getString("seriesId") }
             SeriesDetailScreen(
                 seriesId = seriesId,
-                onBack = { nav.popBackStack() },
-                onReadChapter = { sid, ch -> nav.navigate("reader/$sid/$ch") },
+                onBack = { nav.backFrom(entry) },
+                onReadChapter = { sid, ch -> nav.navigate("reader/$sid/$ch") { launchSingleTop = true } },
             )
         }
         composable(
@@ -404,8 +404,8 @@ private fun SignedInNavHost(
             val seriesId = entry.arguments!!.read { getString("seriesId") }
             OfflineSeriesScreen(
                 seriesId = seriesId,
-                onBack = { nav.popBackStack() },
-                onReadChapter = { sid, ch -> nav.navigate("reader/$sid/$ch") },
+                onBack = { nav.backFrom(entry) },
+                onReadChapter = { sid, ch -> nav.navigate("reader/$sid/$ch") { launchSingleTop = true } },
             )
         }
         composable(
@@ -427,7 +427,7 @@ private fun SignedInNavHost(
                 chapterNumber = -1.0,
                 previewMihonId = mihonId,
                 previewTitle = title,
-                onExit = { nav.popBackStack() },
+                onExit = { nav.backFrom(entry) },
             )
         }
         composable(
@@ -454,13 +454,13 @@ private fun SignedInNavHost(
             ReaderScreen(
                 seriesId = seriesId,
                 chapterNumber = chapter,
-                onExit = { nav.popBackStack() },
+                onExit = { nav.backFrom(entry) },
             )
         }
-        composable("account") {
+        composable("account") { e ->
             AccountScreen(
                 username = user.username,
-                onBack = { nav.popBackStack() },
+                onBack = { nav.backFrom(e) },
                 onLogout = onLogout,
             )
         }
@@ -512,4 +512,13 @@ private fun ConfigRoute(title: String, path: String, content: @Composable () -> 
     }
     val store = ShioriRuntime.app.tokenStore
     TvUseAComputerScreen(title = title, serverUrl = store.serverUrl, path = path)
+}
+
+/**
+ * Back from the screen [from]. A second tap that lands while the first is
+ * still leaving is dropped: popping again took the home screen off too and
+ * left an empty, black nav host.
+ */
+internal fun androidx.navigation.NavController.backFrom(from: androidx.navigation.NavBackStackEntry) {
+    if (currentBackStackEntry?.id == from.id && previousBackStackEntry != null) popBackStack()
 }

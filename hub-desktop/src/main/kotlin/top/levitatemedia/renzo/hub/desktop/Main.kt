@@ -91,6 +91,16 @@ fun main() {
             var target by remember { mutableStateOf<HubTarget?>(null) }
             LaunchedEffect(target) { target?.let { HubSession.setActive(it) } }
 
+            // A fast Ctrl+C hit Windows' clipboard lock and crashed the window (SafeClipboard.kt).
+            val realClipboard = androidx.compose.ui.platform.LocalClipboard.current
+            @Suppress("DEPRECATION")
+            val realClipboardManager = androidx.compose.ui.platform.LocalClipboardManager.current
+            @Suppress("DEPRECATION")
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalClipboard provides remember(realClipboard) { SafeClipboard(realClipboard) },
+                androidx.compose.ui.platform.LocalClipboardManager provides
+                    remember(realClipboardManager) { SafeClipboardManager(realClipboardManager) },
+            ) {
             Box(Modifier.fillMaxSize()) {
                 when (target) {
                     null -> DesktopPicker(onPick = { target = it })
@@ -105,6 +115,7 @@ fun main() {
                 }
                 autoScroll.anchor.value?.let { AutoScrollAnchorBadge(it) }
                 top.levitatemedia.renzo.hub.core.update.HubUpdatePrompt(DesktopUpdater.installer)
+            }
             }
         }
     }
