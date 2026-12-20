@@ -41,8 +41,11 @@ class AndroidUpdater(private val context: Context) : HubUpdateInstaller {
     }
 
     companion object {
-        /** Only the real app updates itself: demo/beta builds install alongside it. */
+        /**
+         * Only the real GitHub app updates itself: demo/beta builds install
+         * alongside it, and the Play build is updated by Play.
+         */
         fun forApp(context: Context): HubUpdateInstaller? =
-            if (context.packageName == "top.levitatemedia.renzo") AndroidUpdater(context) else null
+            if (context.packageName == "top.levitatemedia.renzo" && BuildConfig.BUILD_TYPE != "play") AndroidUpdater(context) else null
     }
 }

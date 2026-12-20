@@ -65,6 +65,17 @@ android {
          * build installs NEXT TO the daily-driver install instead of
          * replacing it. Ship builds stay on `release`.
          */
+        /**
+         * GOOGLE PLAY build: identical to `release` (same applicationId, same
+         * key) but with no in-app updater and no REQUEST_INSTALL_PACKAGES
+         * (src/play/AndroidManifest.xml): Play forbids an app updating itself
+         * outside Play. Ship it as an AAB: ./gradlew :app:bundlePlay
+         */
+        create("play") {
+            initWith(getByName("release"))
+            matchingFallbacks += "release"
+            if (keyProps.isNotEmpty()) signingConfig = signingConfigs.getByName("release")
+        }
         create("beta") {
             initWith(getByName("release"))
             applicationIdSuffix = ".beta"
@@ -83,7 +94,10 @@ android {
             jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
         }
     }
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
 }
 
 dependencies {
@@ -104,7 +118,7 @@ dependencies {
 // installs, and debug keys are not kept secret. Compiling stays possible for
 // checks; producing a release/beta APK or AAB does not.
 if (keyProps.isEmpty()) {
-    val signedOutput = Regex("(package|bundle|sign)(Release|Beta)(Bundle)?")
+    val signedOutput = Regex("(package|bundle|sign)(Release|Beta|Play)(Bundle)?")
     tasks.matching { signedOutput.matches(it.name) }.configureEach {
         doFirst {
             throw GradleException(
