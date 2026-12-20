@@ -1,5 +1,6 @@
 package app.renzoshiori.client.ui.queue
 
+import top.levitatemedia.renzo.hub.core.tour.tourAnchor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -294,6 +295,7 @@ fun QueueScreen(
             contentAlignment = Alignment.Center,
             modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
         ) {
+          Box(Modifier.tourAnchor("queue-filters")) {
             // The chosen filter is *selected* state, not focus: on TV it keeps
             // its accent colour and check while the cursor moves along the row,
             // so "which filter is applied" survives the cursor moving off it.
@@ -310,12 +312,13 @@ fun QueueScreen(
                     onSelect = { filterIndex = it },
                 )
             }
+          }
         }
 
         // ── Header ───────────────────────────────────────────────────────
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).tourAnchor("queue-actions"),
         ) {
             Text(
                 "Queue",

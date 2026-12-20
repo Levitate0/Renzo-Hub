@@ -1,5 +1,7 @@
 package top.levitatemedia.renzo.tv.ui.screens
 
+import top.levitatemedia.renzo.hub.core.tour.tourAnchor
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -155,22 +157,26 @@ fun HomeScreen(app: AppServices, onOpen: (CardItem) -> Unit) {
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                SpotlightHero(
-                    items = spot.map { c -> spotlightOf(c, details[c.id]) },
-                    eyebrow = "TRENDING · THIS SEASON ON ANILIST",
-                    ctaLabel = "View title",
-                    onCtaClick = { s -> spot.firstOrNull { it.id.toString() == s.id }?.let(open) },
-                )
+                Box(Modifier.tourAnchor("discover-spotlight")) {
+                    SpotlightHero(
+                        items = spot.map { c -> spotlightOf(c, details[c.id]) },
+                        eyebrow = "TRENDING · THIS SEASON ON ANILIST",
+                        ctaLabel = "View title",
+                        onCtaClick = { s -> spot.firstOrNull { it.id.toString() == s.id }?.let(open) },
+                    )
+                }
                 Spacer(Modifier.height(24.dp))
             }
-            CAT_LABELS.forEach { (key, label) ->
-                MediaRow(
-                    heading = label,
-                    items = rows[key] ?: emptyList(),
-                    onOpen = open,
-                    onMore = { category = key },
-                    loading = key in pending,
-                )
+            CAT_LABELS.entries.forEachIndexed { index, (key, label) ->
+                Box(if (index == 0) Modifier.tourAnchor("browse-row") else Modifier) {
+                    MediaRow(
+                        heading = label,
+                        items = rows[key] ?: emptyList(),
+                        onOpen = open,
+                        onMore = { category = key },
+                        loading = key in pending,
+                    )
+                }
             }
             Spacer(Modifier.height(16.dp))
         }
@@ -207,7 +213,7 @@ private fun ContentRibbon(app: AppServices) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
     ) {
-        AdultToggle(app.contentLevel.value) { app.setContentLevel(it) }
+        Box(Modifier.tourAnchor("adult-toggle")) { AdultToggle(app.contentLevel.value) { app.setContentLevel(it) } }
     }
 }
 

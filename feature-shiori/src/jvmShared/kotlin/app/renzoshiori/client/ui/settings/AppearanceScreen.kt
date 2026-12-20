@@ -1,5 +1,6 @@
 package app.renzoshiori.client.ui.settings
 
+import top.levitatemedia.renzo.hub.core.tour.tourAnchor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -171,6 +172,7 @@ fun AppearanceScreen(onBack: () -> Unit) {
             ) {
                 // appearance/page.tsx: `grid grid-cols-2 gap-3 sm:grid-cols-4`.
                 val presetColumns = if (!LocalIsTv.current && screenWidthDp() >= 640.dp) 4 else 2
+                Column(Modifier.tourAnchor("appearance-themes")) {
                 THEME_PRESETS.chunked(presetColumns).forEach { row ->
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -242,6 +244,7 @@ fun AppearanceScreen(onBack: () -> Unit) {
                         // Keep partial rows column-aligned with the full ones.
                         repeat(presetColumns - row.size) { Spacer(Modifier.weight(1f)) }
                     }
+                }
                 }
             }
 

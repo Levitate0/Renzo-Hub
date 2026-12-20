@@ -1,5 +1,6 @@
 package app.renzoshiori.client.ui.series
 
+import app.renzoshiori.client.data.demo.DemoMode
 import app.renzoshiori.client.data.network.AutoBuySettingDto
 import app.renzoshiori.client.ui.util.AutoBuyPrefs
 import androidx.lifecycle.ViewModel
@@ -1164,6 +1165,11 @@ class SeriesDetailViewModel(
      * playback links expire (see DownloadSource).
      */
     fun saveOffline(chapters: List<ChapterRowUi>) {
+        // The tour's example series can't be downloaded (DemoMode).
+        if (DemoMode.active) {
+            toast("Not saved during the tour", "The tour uses example series. Save your own once it ends.")
+            return
+        }
         val token = app.tokenStore.accessToken ?: return
         val base = app.tokenStore.serverUrl ?: return
         _state.update { it.copy(offlineSaving = it.offlineSaving + chapters.map { c -> c.number }) }

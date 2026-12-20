@@ -26,6 +26,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import top.levitatemedia.renzo.hub.core.tour.TourAnchors
+import top.levitatemedia.renzo.hub.core.tour.tourAnchor
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -217,6 +220,7 @@ fun LibraryContent(
                 onSubmit = { vm.setSearch(it.trim()) },
                 placeholder = "Search your library…",
                 voicePrompt = "Say a series title",
+                modifier = Modifier.tourAnchor(TourAnchors.SEARCH),
             )
         }
 
@@ -495,6 +499,7 @@ private fun LibraryRibbon(
             value = statusFilter,
             onChange = onStatusFilter,
             triggerWidth = if (sm) 176.dp else 144.dp,
+            modifier = Modifier.tourAnchor("library-filters"),
         )
 
         // Categories — only when categorized folders are enabled in settings.
@@ -548,6 +553,7 @@ private fun LibraryRibbon(
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
+                .tourAnchor("adult-toggle")
                 .height(if (isTvRibbon) 40.dp else 32.dp)
                 .clip(RoundedCornerShape(8.dp))
                 .border(
@@ -588,6 +594,12 @@ private fun LibraryRibbon(
         // Right cluster: My library / sort / card size / Track all / Add Series —
         // right-aligned on a wide window (the web pushes it with ml-auto).
         if (ribbonWide) Spacer(Modifier.weight(1f))
+        // One group, so the tour can point at the view controls together.
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.tourAnchor("library-view"),
+        ) {
         if (state.canOwner) {
             RibbonToggleChip(
                 label = if (state.viewAllLibraries) "All libraries" else "My library",
@@ -624,6 +636,7 @@ private fun LibraryRibbon(
                 icon = Icons.Filled.PlaylistAddCheck,
             )
         }
+        }
 
         // Add Series — Manager+ only. It posts to /api/serie, which the server
         // keeps at RequireUserLevel(Manager); the old "Request Series" label
@@ -634,6 +647,7 @@ private fun LibraryRibbon(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
+                    .tourAnchor("add-series")
                     .height(if (isTv) 40.dp else 32.dp)
                     .clip(RoundedCornerShape(8.dp))
                     .background(RenzoColors.Primary)
@@ -741,8 +755,9 @@ private fun OnlineGrid(
         verticalArrangement = Arrangement.spacedBy(if (wide) 16.dp else 8.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
-        items(filtered, key = { it.id }) { series ->
+        itemsIndexed(filtered, key = { _, it -> it.id }) { index, series ->
             val effectiveStatus = if (series.isActive) series.status else SERIES_STATUS_DISABLED
+            Box(if (index == 0) Modifier.tourAnchor("series-card") else Modifier) {
             SeriesCard(
                 title = series.title,
                 coverUrl = series.thumbnailUrl.takeIf { it.isNotBlank() }?.let { absoluteUrl(baseUrl, it) },
@@ -761,6 +776,7 @@ private fun OnlineGrid(
                 preview = series,
                 onClick = { onOpenSeries(series.id) },
             )
+            }
         }
     }
 }

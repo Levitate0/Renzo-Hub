@@ -1,5 +1,6 @@
 package app.renzoshiori.client.ui.components
 
+import app.renzoshiori.client.data.demo.DemoMode
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -88,7 +89,14 @@ fun rememberLiveDownloads(): State<Map<String, ActiveDownload>>? {
         )
     }
     LaunchedEffect(client) { client.run() }
-    return client.downloads.collectAsState()
+    val live = client.downloads.collectAsState()
+    // The tour shows one placeholder download; the real list keeps updating
+    // underneath and is back the moment it ends (DemoMode).
+    return remember(live) {
+        androidx.compose.runtime.derivedStateOf {
+            if (DemoMode.active) DemoMode.liveDownloads else live.value
+        }
+    }
 }
 
 /** Average progress of the live downloads, or null when there are none. */

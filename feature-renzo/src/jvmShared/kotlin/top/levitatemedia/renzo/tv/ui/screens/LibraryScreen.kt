@@ -1,5 +1,6 @@
 package top.levitatemedia.renzo.tv.ui.screens
 
+import top.levitatemedia.renzo.hub.core.tour.tourAnchor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.horizontalScroll
@@ -247,6 +248,7 @@ private fun LibraryRibbon(
 
     RibbonRow(wide = wide) {
         // Folder — Shiori's status select slot.
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.tourAnchor("library-filters")) {
         RibbonSelect(
             options = listOf(SelectOption("", "All folders")) +
                 folders.map { SelectOption(it.name, it.name, count = it.count) },
@@ -263,10 +265,16 @@ private fun LibraryRibbon(
             onChange = onList,
             triggerWidth = if (sm) 160.dp else 128.dp,
         )
+        }
         AdultToggle(contentLevel, onContentLevel)
 
         // Right cluster, pushed right on a wide window (the web's ml-auto).
         if (wide) Spacer(Modifier.weight(1f))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.tourAnchor("library-view"),
+        ) {
         RibbonSelect(
             options = listOf(SelectOption("library", "Recently added"), SelectOption("title", "Alphabetical")),
             value = orderBy,
@@ -305,6 +313,7 @@ private fun LibraryRibbon(
                 maxLines = 1,
                 modifier = Modifier.padding(start = 6.dp),
             )
+        }
         }
     }
 }

@@ -1,5 +1,6 @@
 package top.levitatemedia.renzo.tv.ui.screens
 
+import top.levitatemedia.renzo.hub.core.tour.tourAnchor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -190,7 +191,7 @@ private fun FeedPage(
                         textAlign = TextAlign.Center,
                     )
                 }
-                else -> LazyColumn(contentPadding = PaddingValues(bottom = 64.dp), modifier = Modifier.fillMaxSize()) {
+                else -> LazyColumn(contentPadding = PaddingValues(bottom = 64.dp), modifier = Modifier.fillMaxSize().tourAnchor("feed-group")) {
                     groups.forEach { (label, rows) ->
                         if (label != null) {
                             item(key = "hdr-$label") {

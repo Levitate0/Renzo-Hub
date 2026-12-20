@@ -1,5 +1,6 @@
 package app.renzoshiori.client.ui.status
 
+import top.levitatemedia.renzo.hub.core.tour.tourAnchor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -233,6 +234,7 @@ fun StatusScreen(onOpenSeries: (String) -> Unit = {}) {
             // ── Summary tiles — web: `grid gap-3 lg:grid-cols-4`; a wide window
             // gets the four-across row, phones keep the vertical stack.
             item(key = "tiles") {
+              Box(Modifier.tourAnchor("status-tiles")) {
                 if (statusWide) {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Box(Modifier.weight(1f)) { StatTile("Series Warnings", seriesWarnings, tone = TONE_WARNING) }
@@ -248,6 +250,7 @@ fun StatusScreen(onOpenSeries: (String) -> Unit = {}) {
                         StatTile("Source Critical", sourceCritical, tone = TONE_CRITICAL)
                     }
                 }
+              }
                 Spacer(Modifier.height(24.dp))
             }
 

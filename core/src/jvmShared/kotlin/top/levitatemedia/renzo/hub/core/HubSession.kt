@@ -49,6 +49,13 @@ fun interface RequestSigner {
      * Blocking, and never called on the main thread: it may make a request.
      */
     fun renew(rejected: Request): Boolean = false
+
+    /**
+     * An answer for [request] without sending it, or null to send it. The
+     * Shiori half's tour answers its images from placeholders this way, so
+     * the shared image loader never shows a real cover during it.
+     */
+    fun answer(request: Request): Response? = null
 }
 
 object HubSession {
@@ -123,6 +130,7 @@ object HubSession {
     val interceptor: Interceptor = Interceptor { chain ->
         val request = chain.request()
         val target = targetFor(request.url) ?: return@Interceptor chain.proceed(request)
+        halves[target]?.signer?.answer(request)?.let { return@Interceptor it }
         val signed = request.newBuilder().also { signFor(target, it) }.build()
         val response = chain.proceed(signed)
         observe(target, response)

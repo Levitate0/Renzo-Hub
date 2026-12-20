@@ -1,6 +1,12 @@
 package top.levitatemedia.renzo.tv
 
 import kotlinx.coroutines.launch
+import androidx.compose.runtime.key
+import top.levitatemedia.renzo.hub.core.tour.tourKeys
+import top.levitatemedia.renzo.tv.tour.RenzoTour
+import top.levitatemedia.renzo.tv.tour.RenzoWalkthrough
+import top.levitatemedia.renzo.tv.tour.TourDemo
+import top.levitatemedia.renzo.tv.tour.hasSeenTour
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -199,7 +205,25 @@ private fun AppRoot(app: AppServices, onSwitchApp: (() -> Unit)?, onSessionLost:
 
     // Remote Back walks the stack; at the root it leaves the app (system
     // default). The drawer's own BackHandler wins while it is open.
-    RenzoBackHandler(enabled = nav.stack.size > 1) { nav.back() }
+    RenzoBackHandler(enabled = nav.stack.size > 1 && !RenzoTour.visible) { nav.back() }
+
+    // The walkthrough: opens itself once per account (tourVersion), follows
+    // its steps from page to page, and closes the menus it would sit behind.
+    val tourScope = rememberCoroutineScope()
+    val tourUser = app.user.value
+    LaunchedEffect(tourUser?.id, tourUser?.tourVersion) {
+        val u = tourUser ?: return@LaunchedEffect
+        if (!RenzoTour.visible && u.id.isNotBlank() && !hasSeenTour(u) && RenzoTour.dismissedFor != u.id) {
+            RenzoTour.begin(app)
+        }
+    }
+    LaunchedEffect(RenzoTour.route) {
+        val r = RenzoTour.route ?: return@LaunchedEffect
+        if (RenzoTour.visible) RenzoTour.open(app, r)
+    }
+    LaunchedEffect(RenzoTour.visible) {
+        if (RenzoTour.visible) { drawerOpen = false; accountMenuOpen = false }
+    }
 
     // Tab badges, web-parity cadences: jobs every 4s, updates every 120s.
     // One jobs poll for the whole app (the web shares one ["jobs"] query); the
@@ -219,7 +243,8 @@ private fun AppRoot(app: AppServices, onSwitchApp: (() -> Unit)?, onSessionLost:
             kotlinx.coroutines.delay(4000)
         }
     }
-    LaunchedEffect(Unit) {
+    // Restarted when the tour starts or ends, so the badge follows the data shown.
+    LaunchedEffect(TourDemo.epoch) {
         while (true) {
             try { app.updatesCount.value = app.repo.updates().size } catch (_: Exception) {}
             // The signed-in user too: it was read once at boot, so a theme or
@@ -233,7 +258,8 @@ private fun AppRoot(app: AppServices, onSwitchApp: (() -> Unit)?, onSessionLost:
     // server answers again.
     LaunchedEffect(Unit) {
         while (true) {
-            for ((id, ep) in app.prefs.pendingWatched()) {
+            // Not during the tour: its dropped writes would read as sent.
+            if (!TourDemo.active) for ((id, ep) in app.prefs.pendingWatched()) {
                 try { app.repo.markWatched(id, ep); app.prefs.watchedSent(id, ep) }
                 catch (e: kotlinx.coroutines.CancellationException) { throw e }
                 catch (_: Exception) { break }
@@ -361,6 +387,11 @@ private fun AppRoot(app: AppServices, onSwitchApp: (() -> Unit)?, onSessionLost:
     androidx.compose.runtime.CompositionLocalProvider(
         top.levitatemedia.renzo.tv.ui.kit.LocalIsTv provides app.isTv,
     ) {
+    // While the tour runs every screen shows placeholder data (TourDemo); a
+    // switch either way rebuilds all of it, so no answer from before stays on
+    // screen. The tour's keys are taken here, before the page (or player).
+    Box(Modifier.fillMaxSize().tourKeys()) {
+    key(TourDemo.epoch) {
     if (!chromed) {
         Box(Modifier.fillMaxSize().then(insetPad)) { page() }
     } else {
@@ -429,6 +460,8 @@ private fun AppRoot(app: AppServices, onSwitchApp: (() -> Unit)?, onSessionLost:
         }
     }
     }
+    }
+    }
 
     // Hamburger drawer — overlays whatever screen is up (openable from the
     // top bar, wherever it is shown). Rendered last so it sits above everything.
@@ -458,6 +491,7 @@ private fun AppRoot(app: AppServices, onSwitchApp: (() -> Unit)?, onSessionLost:
                     "appearance" -> nav.push(Screen.Appearance)
                     "users" -> nav.push(Screen.Users)
                     "settings" -> nav.push(Screen.ServerSettings)
+                    "tour" -> RenzoTour.begin(app)
                     else -> nav.push(Screen.Account(section))
                 }
             },
@@ -476,5 +510,10 @@ private fun AppRoot(app: AppServices, onSwitchApp: (() -> Unit)?, onSessionLost:
             onSwitchApp = onSwitchApp,
         )
         }
+    }
+
+    // The walkthrough sits above everything, the menus included.
+    if (RenzoTour.visible) {
+        RenzoWalkthrough(app, onClose = { RenzoTour.end(app, tourScope) })
     }
 }

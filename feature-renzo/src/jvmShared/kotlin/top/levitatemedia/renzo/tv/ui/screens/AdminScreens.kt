@@ -2,6 +2,7 @@
 
 package top.levitatemedia.renzo.tv.ui.screens
 
+import top.levitatemedia.renzo.hub.core.tour.tourAnchor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -166,6 +167,7 @@ fun UsersScreen(app: AppServices, onClose: () -> Unit) {
     }
 
     SettingsPage("Users", "Everyone with access to this server.", onClose) {
+        Box(Modifier.tourAnchor("users-list")) {
         Section("Accounts", "Roles decide who can manage users and server settings.") {
             users.forEach { u ->
                 Row(
@@ -238,6 +240,7 @@ fun UsersScreen(app: AppServices, onClose: () -> Unit) {
             if (users.isEmpty()) {
                 Text("Loading…", color = RenzoColors.MutedForeground, fontSize = 13.sp)
             }
+        }
         }
 
         Section("Invite a user", "Creates a one-time link that expires in 7 days.") {
@@ -332,6 +335,7 @@ fun ServerSettingsScreen(app: AppServices, onClose: () -> Unit) {
     }
 
     SettingsPage("Settings", "Server-wide configuration — owner only.", onClose, maxWidth = 896.dp) {
+        Box(Modifier.tourAnchor("smtp")) {
         Section(
             "Email (SMTP)",
             "Used to send invite links and password-reset emails. Leave the host empty to disable email.",
@@ -359,6 +363,7 @@ fun ServerSettingsScreen(app: AppServices, onClose: () -> Unit) {
                     } catch (e: Exception) { msg = e.message }
                 }
             })
+        }
         }
 
         Section("Send a test email", "Confirms the settings above actually deliver.") {

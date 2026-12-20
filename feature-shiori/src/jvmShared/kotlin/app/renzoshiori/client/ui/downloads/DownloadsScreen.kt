@@ -1,5 +1,6 @@
 package app.renzoshiori.client.ui.downloads
 
+import app.renzoshiori.client.data.demo.DemoMode
 import app.renzoshiori.client.ui.tv.focusRing
 import app.renzoshiori.client.ui.tv.LocalIsTv
 import androidx.compose.ui.focus.onFocusChanged
@@ -122,8 +123,9 @@ fun DownloadsScreen() {
     val revision by DownloadBus.revision.collectAsState()
 
     LaunchedEffect(progress, revision) {
-        downloading = progress.active
-        if (!progress.active) {
+        // The tour hides the real downloads, titles included (DemoMode).
+        downloading = progress.active && !DemoMode.active
+        if (!downloading) {
             activeSeries.clear()
         } else if (progress.target == HubTarget.Shiori && progress.parentId != null && progress.total > 0) {
             val known = activeSeries[progress.parentId]?.title

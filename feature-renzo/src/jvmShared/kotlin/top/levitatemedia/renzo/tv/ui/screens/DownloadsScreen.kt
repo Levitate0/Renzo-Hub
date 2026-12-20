@@ -1,5 +1,6 @@
 package top.levitatemedia.renzo.tv.ui.screens
 
+import top.levitatemedia.renzo.hub.core.tour.tourAnchor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -190,11 +191,13 @@ fun DownloadsScreen(app: AppServices, @Suppress("UNUSED_PARAMETER") onOpen: (Car
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.then(if (wide) Modifier.widthIn(max = 1100.dp) else Modifier).fillMaxSize()) {
             Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.tourAnchor("queue-filters")) {
                 top.levitatemedia.renzo.tv.ui.kit.SegmentedPills(
                     labels = DL_FILTERS,
                     selectedIndex = filterIndex,
                     onSelect = { filterIndex = it },
                 )
+                }
             }
 
             Row(
@@ -234,7 +237,9 @@ fun DownloadsScreen(app: AppServices, @Suppress("UNUSED_PARAMETER") onOpen: (Car
                 }
             }
 
-            AutodlLine(autodl, onOpenCredentials = { app.nav.push(Screen.Account("credentials")) })
+            Box(Modifier.tourAnchor("autodl")) {
+                AutodlLine(autodl, onOpenCredentials = { app.nav.push(Screen.Account("credentials")) })
+            }
 
             when {
                 jobs == null && error != null -> Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {

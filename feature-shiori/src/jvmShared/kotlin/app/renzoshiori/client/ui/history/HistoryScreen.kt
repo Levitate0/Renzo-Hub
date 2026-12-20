@@ -1,5 +1,6 @@
 package app.renzoshiori.client.ui.history
 
+import top.levitatemedia.renzo.hub.core.tour.tourAnchor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -216,7 +217,7 @@ fun HistoryScreen(
                 }
                 else -> LazyColumn(
                     contentPadding = PaddingValues(bottom = 64.dp),
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().tourAnchor("feed-group"),
                 ) {
                     BUCKET_ORDER.forEach { bucket ->
                         val bucketRows = buckets[bucket].orEmpty()

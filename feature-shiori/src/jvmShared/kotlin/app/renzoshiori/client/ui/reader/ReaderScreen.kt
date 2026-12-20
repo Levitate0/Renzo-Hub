@@ -1,5 +1,7 @@
 package app.renzoshiori.client.ui.reader
 
+import app.renzoshiori.client.ui.onboarding.TourState
+import top.levitatemedia.renzo.hub.core.tour.tourAnchor
 import app.renzoshiori.client.data.model.ReaderChapterDto
 import app.renzoshiori.client.data.network.encodeFilename
 import app.renzoshiori.client.ui.util.HubBackHandler
@@ -307,8 +309,10 @@ fun ReaderScreen(
     // The retry exists for the same reason: requestFocus() throws if its node
     // is not attached yet, and one frame after composition is often too early
     // on entry, when the reader is still laying out pages.
-    LaunchedEffect(isTv, overlayOpen, state.loading, hotkeysFocused) {
-        if (isTv || overlayOpen || hotkeysFocused) return@LaunchedEffect
+    // The tour's window holds focus while it runs over the reader.
+    val touring = TourState.visible
+    LaunchedEffect(isTv, overlayOpen, state.loading, hotkeysFocused, touring) {
+        if (isTv || overlayOpen || hotkeysFocused || touring) return@LaunchedEffect
         repeat(FOCUS_RETRY_FRAMES) {
             withFrameNanos { }
             runCatching { hotkeyFocus.requestFocus() }
@@ -321,8 +325,8 @@ fun ReaderScreen(
     // the controls are up they move between controls, and while they are down
     // they read. Nothing here can strand focus — one of the two is always
     // focusable, and Back always leads out.
-    LaunchedEffect(isTv, chromeVisible, overlayOpen, state.loading, state.locked, state.error) {
-        if (!isTv || overlayOpen) return@LaunchedEffect
+    LaunchedEffect(isTv, chromeVisible, overlayOpen, state.loading, state.locked, state.error, touring) {
+        if (!isTv || overlayOpen || touring) return@LaunchedEffect
         // The target has to be laid out before it can take focus.
         withFrameNanos { }
         runCatching {
@@ -330,7 +334,7 @@ fun ReaderScreen(
             else if (dpadReading) contentFocus.requestFocus()
         }
     }
-    HubBackHandler(enabled = isTv && !overlayOpen) {
+    HubBackHandler(enabled = isTv && !overlayOpen && !touring) {
         if (chromeVisible) chromeVisible = false else onExit()
     }
 
@@ -509,6 +513,7 @@ fun ReaderScreen(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
+                    .tourAnchor("reader-top")
                     .background(ReaderPalette.Chrome)
                     .statusBarsPadding()
                     .padding(horizontal = 8.dp, vertical = 6.dp),
@@ -591,6 +596,7 @@ fun ReaderScreen(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
+                    .tourAnchor("reader-bottom")
                     .background(ReaderPalette.Chrome)
                     .navigationBarsPadding()
                     .padding(horizontal = 8.dp, vertical = 4.dp),

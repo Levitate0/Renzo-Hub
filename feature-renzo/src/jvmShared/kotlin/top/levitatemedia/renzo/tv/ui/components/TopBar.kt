@@ -1,5 +1,7 @@
 package top.levitatemedia.renzo.tv.ui.components
 
+import top.levitatemedia.renzo.hub.core.tour.TourAnchors
+import top.levitatemedia.renzo.hub.core.tour.tourAnchor
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -142,7 +144,7 @@ fun TopBar(
                 left = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (showHamburger) {
-                            HamburgerButton(onClick = onMenu)
+                            Box(Modifier.tourAnchor(TourAnchors.NAV)) { HamburgerButton(onClick = onMenu) }
                             Spacer(Modifier.width(10.dp))
                         }
                         Brand()
@@ -152,6 +154,7 @@ fun TopBar(
                     if (!app.isTv) {
                         Row(
                             Modifier
+                                .then(if (showHamburger) Modifier else Modifier.tourAnchor(TourAnchors.NAV))
                                 .horizontalScroll(rememberScrollState())
                                 // One D-pad region — matches the Shiori bar.
                                 .focusGroup(),
@@ -179,13 +182,13 @@ fun TopBar(
                         // One D-pad region — matches the Shiori bar.
                         modifier = Modifier.focusGroup(),
                     ) {
-                        SearchBox(onSearch = onSearch, modifier = Modifier.width(224.dp))
+                        SearchBox(onSearch = onSearch, modifier = Modifier.width(224.dp).tourAnchor(TourAnchors.SEARCH))
                         if (!app.isTv) {
                             Spacer(Modifier.width(8.dp))
                             TypeSelect(app)
                         }
                         Spacer(Modifier.width(8.dp))
-                        OnlinePill()
+                        OnlinePill(Modifier.tourAnchor("mode-pill"))
                         // Service-status line (HANDOFFrenzohub_topbarstatusline.md):
                         // display-only chrome — hidden on TV, and below the width
                         // where this cluster still fits beside the centred tabs.
@@ -199,7 +202,7 @@ fun TopBar(
                         AvatarButton(
                             user = user,
                             onClick = onAccount,
-                            modifier = Modifier.padding(start = 6.dp, end = 4.dp),
+                            modifier = Modifier.padding(start = 6.dp, end = 4.dp).tourAnchor(TourAnchors.ACCOUNT),
                         )
                     }
                 },
@@ -207,19 +210,19 @@ fun TopBar(
         } else if (app.isTv) {
             Row(barModifier, verticalAlignment = Alignment.CenterVertically) {
                 if (showHamburger) {
-                    HamburgerButton(onClick = onMenu)
+                    Box(Modifier.tourAnchor(TourAnchors.NAV)) { HamburgerButton(onClick = onMenu) }
                     Spacer(Modifier.width(10.dp))
                 }
                 Brand()
                 Spacer(Modifier.width(8.dp))
                 // Flexible: it gives up space so the pill and avatar keep theirs.
-                SearchBox(onSearch = onSearch, modifier = Modifier.weight(1f))
+                SearchBox(onSearch = onSearch, modifier = Modifier.weight(1f).tourAnchor(TourAnchors.SEARCH))
                 Spacer(Modifier.width(8.dp))
-                OnlinePill()
+                OnlinePill(Modifier.tourAnchor("mode-pill"))
                 AvatarButton(
                     user = user,
                     onClick = onAccount,
-                    modifier = Modifier.padding(start = 6.dp, end = 4.dp),
+                    modifier = Modifier.padding(start = 6.dp, end = 4.dp).tourAnchor(TourAnchors.ACCOUNT),
                 )
             }
         } else {
@@ -231,7 +234,7 @@ fun TopBar(
             var searchOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
             Row(barModifier, verticalAlignment = Alignment.CenterVertically) {
                 if (showHamburger) {
-                    HamburgerButton(onClick = onMenu)
+                    Box(Modifier.tourAnchor(TourAnchors.NAV)) { HamburgerButton(onClick = onMenu) }
                     Spacer(Modifier.width(10.dp))
                 }
                 Brand(showName = !searchOpen)
@@ -243,19 +246,21 @@ fun TopBar(
                         modifier = Modifier.width(176.dp),
                     )
                 }
-                BarIconButton(
-                    icon = if (searchOpen) Icons.Filled.Close else Icons.Filled.Search,
-                    contentDescription = if (searchOpen) "Close search" else "Open search",
-                    onClick = {
-                        if (searchOpen && app.searchQuery.value.isNotEmpty()) onSearch("")
-                        searchOpen = !searchOpen
-                    },
-                )
-                if (!searchOpen) OnlinePill()
+                Box(Modifier.tourAnchor(TourAnchors.SEARCH)) {
+                    BarIconButton(
+                        icon = if (searchOpen) Icons.Filled.Close else Icons.Filled.Search,
+                        contentDescription = if (searchOpen) "Close search" else "Open search",
+                        onClick = {
+                            if (searchOpen && app.searchQuery.value.isNotEmpty()) onSearch("")
+                            searchOpen = !searchOpen
+                        },
+                    )
+                }
+                if (!searchOpen) OnlinePill(Modifier.tourAnchor("mode-pill"))
                 AvatarButton(
                     user = user,
                     onClick = onAccount,
-                    modifier = Modifier.padding(start = 6.dp, end = 4.dp),
+                    modifier = Modifier.padding(start = 6.dp, end = 4.dp).tourAnchor(TourAnchors.ACCOUNT),
                 )
             }
         }
@@ -517,11 +522,11 @@ private fun statusLineText(h: top.levitatemedia.renzo.tv.api.HealthResponse): St
 
 /** Web topbar's mode pill: "● Online" — display-only (native is always online). */
 @Composable
-private fun OnlinePill() {
+private fun OnlinePill(modifier: Modifier = Modifier) {
     // Shiori's OnlineOfflinePill in its online state: a faint foreground wash
     // rather than a solid secondary fill, emerald dot, 70% foreground label.
     Row(
-        Modifier
+        modifier
             .padding(end = 4.dp)
             .clip(RoundedCornerShape(50))
             .background(RenzoColors.Foreground.copy(alpha = 0.06f))

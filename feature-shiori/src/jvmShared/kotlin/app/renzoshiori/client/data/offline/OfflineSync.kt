@@ -1,5 +1,6 @@
 package app.renzoshiori.client.data.offline
 
+import app.renzoshiori.client.data.demo.DemoMode
 import app.renzoshiori.client.ShioriRuntime
 import app.renzoshiori.client.data.model.ReaderMarkRequestDto
 import app.renzoshiori.client.data.model.ReaderProgressRequestDto
@@ -151,6 +152,9 @@ object OfflineSync {
      * Cheap when there is nothing to do: no request at all.
      */
     suspend fun tick() {
+        // During the tour every write is dropped, so a sync would forget
+        // progress the server never got (DemoMode).
+        if (DemoMode.active) return
         val api = ShioriRuntime.app.network.currentApi() ?: return
         if (!HubPlatform.hasInternet()) {
             markOffline()

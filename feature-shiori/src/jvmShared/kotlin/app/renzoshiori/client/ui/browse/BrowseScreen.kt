@@ -1,5 +1,7 @@
 package app.renzoshiori.client.ui.browse
 
+import top.levitatemedia.renzo.hub.core.tour.tourAnchor
+import top.levitatemedia.renzo.hub.core.tour.TourAnchors
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -371,6 +373,13 @@ fun BrowseScreen(
 
     val size = browseCardSizeOf(cardWidth)
     val gridState = rememberLazyGridState()
+    // The tour's "Open a series" step: on a phone the spotlight hero can fill
+    // the screen, leaving the first card uncomposed (bringIntoView can't reach it).
+    val tourTarget = top.levitatemedia.renzo.hub.core.tour.TourAnchors.requested
+    LaunchedEffect(tourTarget, spotlightItems.isNotEmpty()) {
+        if (tourTarget == "browse-card" && spotlightItems.isNotEmpty()) gridState.scrollToItem(1)
+        if (tourTarget == "browse-filters") gridState.scrollToItem(0)
+    }
 
     // Infinite scroll — load the next page as the tail comes into view.
     val shouldLoadMore by remember {
@@ -414,12 +423,13 @@ fun BrowseScreen(
                 onSubmit = { libraryVm.setSearch(it.trim()) },
                 placeholder = "Search every source…",
                 voicePrompt = "Say a series title",
+                modifier = Modifier.tourAnchor(TourAnchors.SEARCH),
             )
         }
 
         // ── Ribbon ───────────────────────────────────────────────────────
         app.renzoshiori.client.ui.components.EdgeHintScrollRow(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().tourAnchor("browse-filters"),
             contentModifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -887,8 +897,10 @@ fun BrowseScreen(
                 itemsIndexed(
                     visibleItems,
                     key = { i, it -> "${it.mihonId}-${it.provider}#$i" },
-                ) { _, row ->
-                    CloudLatestCard(row, baseUrl, size) { detailsItem = row }
+                ) { i, row ->
+                    Box(if (i == 0) Modifier.tourAnchor("browse-card") else Modifier) {
+                        CloudLatestCard(row, baseUrl, size) { detailsItem = row }
+                    }
                 }
 
                 item(key = "tail", span = { GridItemSpan(maxLineSpan) }) {

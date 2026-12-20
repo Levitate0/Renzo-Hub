@@ -1,5 +1,6 @@
 package app.renzoshiori.client.ui.settings
 
+import top.levitatemedia.renzo.hub.core.tour.tourAnchor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -108,7 +109,7 @@ fun SettingsSectionNav(
     val wide = !LocalIsTv.current && screenWidthDp() >= 1024.dp
     if (wide) {
         // Web `hidden lg:block`: the inline sidebar list.
-        Column(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.fillMaxWidth().tourAnchor("section-nav")) {
             SectionNavList(sections, activeId, onSelect = onChange)
         }
         return
@@ -121,6 +122,7 @@ fun SettingsSectionNav(
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
+            .tourAnchor("section-nav")
             .fillMaxWidth()
             .clip(RoundedCornerShape(8.dp))
             .border(1.dp, RenzoColors.Border, RoundedCornerShape(8.dp))

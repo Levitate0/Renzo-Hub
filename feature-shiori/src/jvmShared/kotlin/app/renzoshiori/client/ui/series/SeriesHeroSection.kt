@@ -1,5 +1,6 @@
 package app.renzoshiori.client.ui.series
 
+import top.levitatemedia.renzo.hub.core.tour.tourAnchor
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -434,7 +435,7 @@ fun SeriesHeroSection(
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.padding(top = 4.dp),
+                modifier = Modifier.padding(top = 4.dp).tourAnchor("series-actions"),
             ) {
                 if (readTarget != null) {
                     HeroActionButton(

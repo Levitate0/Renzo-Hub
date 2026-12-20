@@ -1,6 +1,11 @@
 package app.renzoshiori.client
 
+import top.levitatemedia.renzo.hub.core.tour.tourKeys
 import app.renzoshiori.client.ShioriRuntime
+import app.renzoshiori.client.data.demo.DemoMode
+import app.renzoshiori.client.ui.onboarding.TourState
+import app.renzoshiori.client.ui.onboarding.WalkthroughOverlay
+import app.renzoshiori.client.ui.onboarding.beginTour
 import app.renzoshiori.client.data.network.encodeFilename
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -181,6 +186,43 @@ private fun SignedInNavHost(
     onSwitchServer: () -> Unit,
     onSwitchApp: (() -> Unit)?,
 ) {
+    // Hoisted section + search state: the persistent command bar (below) and
+    // HomeShell must agree on them across route changes. Above the tour's
+    // rebuild (key below), so the tour can hand the user back where they were.
+    var section by androidx.compose.runtime.saveable.rememberSaveable {
+        androidx.compose.runtime.mutableStateOf(Section.Library.name)
+    }
+    val tourScope = androidx.compose.runtime.rememberCoroutineScope()
+    val finishTour: () -> Unit = {
+        app.renzoshiori.client.ui.onboarding.endTour(user, tourScope)
+        TourState.returnSection?.let { section = it }
+    }
+    // Web onboarding-walkthrough.tsx: auto-open ONCE per account, gated on the
+    // `onboardedVersion` key in the user's server-side preferences blob
+    // (endTour persists it, on finish or skip). TourState.dismissedFor covers
+    // this session — [user] is the sign-in snapshot, so its prefs stay stale
+    // until the next sign-in/restore re-reads /me. A tour already running (a
+    // rotation, a trip to the anime half) simply carries on.
+    androidx.compose.runtime.LaunchedEffect(user.id, user.preferences) {
+        // A blank id is the offline placeholder (no prefs known) — never tour on it.
+        if (!TourState.visible && TourState.dismissedFor != user.id && user.id.isNotBlank() &&
+            !app.renzoshiori.client.ui.onboarding.hasSeenOnboarding(user)
+        ) {
+            beginTour(user, section)
+        }
+    }
+
+    androidx.compose.foundation.layout.Box(
+        modifier = androidx.compose.ui.Modifier
+            .fillMaxSize()
+            // The tour's keys are taken here, before the focused screen (the
+            // reader) sees them.
+            .tourKeys(),
+    ) {
+    // While the tour runs every screen shows placeholder data (DemoMode); a
+    // switch either way rebuilds all of it, so no answer from before (cached
+    // in a ViewModel or a remembered state) survives onto the other side.
+    androidx.compose.runtime.key(DemoMode.epoch) {
     val nav = rememberNavController()
 
     // A tapped new-chapter notification (HubLinks): its series opens as soon
@@ -211,27 +253,6 @@ private fun SignedInNavHost(
     var dialog by androidx.compose.runtime.remember {
         androidx.compose.runtime.mutableStateOf<AccountDialog?>(null)
     }
-    var tourVisible by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    // Web onboarding-walkthrough.tsx: auto-open ONCE per account, gated on the
-    // `onboardedVersion` key in the user's server-side preferences blob (the
-    // overlay's close() persists it, on finish or skip). The flag below only
-    // covers this session — [user] is the sign-in snapshot, so its prefs stay
-    // stale until the next sign-in/restore re-reads /me.
-    var tourDismissed by androidx.compose.runtime.remember(user.id) { androidx.compose.runtime.mutableStateOf(false) }
-    androidx.compose.runtime.LaunchedEffect(user.id, user.preferences) {
-        // A blank id is the offline placeholder (no prefs known) — never tour on it.
-        if (!tourDismissed && user.id.isNotBlank() &&
-            !app.renzoshiori.client.ui.onboarding.hasSeenOnboarding(user)
-        ) {
-            tourVisible = true
-        }
-    }
-
-    // Hoisted section + search state: the persistent command bar (below) and
-    // HomeShell must agree on them across route changes.
-    var section by androidx.compose.runtime.saveable.rememberSaveable {
-        androidx.compose.runtime.mutableStateOf(Section.Library.name)
-    }
     // Scoped to this signed-in session, not the Activity: it outlived sign-out
     // and the switch to the anime half, polling every 15 seconds and showing
     // the next account the last one's library (review finding 62).
@@ -257,7 +278,7 @@ private fun SignedInNavHost(
             AccountAction.Users -> nav.navigate("users")
             AccountAction.ServerSettings -> nav.navigate("server-settings")
             AccountAction.Trackers -> nav.navigate("trackers")
-            AccountAction.Tour -> tourVisible = true
+            AccountAction.Tour -> beginTour(user, section)
             is AccountAction.ImportSeries -> nav.navigate("import-wizard/${action.titleOnly}")
             AccountAction.EditProfile -> dialog = AccountDialog.EditProfile
             AccountAction.ChangePassword -> dialog = AccountDialog.ChangePassword
@@ -338,8 +359,6 @@ private fun SignedInNavHost(
                     )
                 },
                 onAccountAction = handleAccountAction,
-                showTour = tourVisible,
-                onTourFinish = { tourVisible = false; tourDismissed = true },
             )
         }
         composable("appearance") {
@@ -452,6 +471,27 @@ private fun SignedInNavHost(
     // Account dialogs are window-level overlays: the persistent bar can open
     // them from ANY route, so they host outside the NavHost.
     AccountDialogHost(dialog = dialog, onDismiss = { dialog = null })
+
+    // The tour opens each step's screen. Re-run after a rebuild, so the fresh
+    // nav host lands on the step it is at.
+    val tourRoute = TourState.route
+    androidx.compose.runtime.LaunchedEffect(tourRoute) {
+        val r = tourRoute ?: return@LaunchedEffect
+        if (r.startsWith("section:")) {
+            section = r.removePrefix("section:")
+            if (nav.currentDestination?.route != "home") nav.popBackStack("home", inclusive = false)
+        } else {
+            nav.navigate(r) { popUpTo("home") }
+        }
+    }
+    }
+
+    // The walkthrough spotlights real screens, so it lives over all of them
+    // (the reader included) rather than on a route of its own.
+    if (TourState.visible) {
+        WalkthroughOverlay(user = user, onClose = finishTour)
+    }
+    }
 }
 
 /**

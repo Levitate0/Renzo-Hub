@@ -33,6 +33,8 @@ data class PublicUser(
     val avatarContentType: String? = null,
     /** Only present on the /account/realdebrid|alldebrid save responses. */
     val premium: Boolean? = null,
+    /** Last walkthrough version finished or skipped (web lib/tour.ts). */
+    val tourVersion: Int = 0,
 )
 
 @Serializable

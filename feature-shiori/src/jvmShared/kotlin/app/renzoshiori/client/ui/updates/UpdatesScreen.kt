@@ -1,5 +1,6 @@
 package app.renzoshiori.client.ui.updates
 
+import top.levitatemedia.renzo.hub.core.tour.tourAnchor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.widthIn
@@ -191,7 +192,7 @@ fun UpdatesScreen(
             .fillMaxSize(),
     ) {
         // ── Header ───────────────────────────────────────────────────────
-        Column(modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp)) {
+        Column(modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp).tourAnchor("updates-header")) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Text(
                     "Updates",
@@ -331,7 +332,7 @@ fun UpdatesScreen(
             }
             else -> LazyColumn(
                 contentPadding = PaddingValues(bottom = 64.dp),
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().tourAnchor("feed-group"),
             ) {
                 BUCKET_ORDER.forEach { bucket ->
                     val bucketRows = buckets[bucket].orEmpty()

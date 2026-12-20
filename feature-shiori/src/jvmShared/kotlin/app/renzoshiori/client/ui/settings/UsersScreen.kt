@@ -1,5 +1,6 @@
 package app.renzoshiori.client.ui.settings
 
+import top.levitatemedia.renzo.hub.core.tour.tourAnchor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -108,7 +109,7 @@ fun UsersScreen(onBack: () -> Unit) {
             RenzoButton(
                 text = "Add User",
                 icon = Icons.Filled.Add,
-                modifier = buttonModifier,
+                modifier = buttonModifier.tourAnchor("users-add"),
                 onClick = { createOpen = true },
             )
         }
@@ -135,7 +136,7 @@ fun UsersScreen(onBack: () -> Unit) {
                 loadError != null -> ErrorBox(loadError!!)
                 users == null -> LoadingBlock("Loading users...")
                 users!!.isEmpty() -> EmptyNote("No users yet.")
-                else -> {
+                else -> Column(Modifier.tourAnchor("users-list")) {
                     if (wide) UsersTableHeader()
                     users!!.forEach { user ->
                         UserRow(

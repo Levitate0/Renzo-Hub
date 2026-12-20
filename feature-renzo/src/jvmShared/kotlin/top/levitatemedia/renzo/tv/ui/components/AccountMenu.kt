@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Image as ImageIcon
@@ -324,6 +325,8 @@ private fun MenuItems(
 
     // --- personalization ---------------------------------------------------
     SheetItem("Appearance", Icons.Filled.Palette) { onOpenSection("appearance"); onClose() }
+    // Re-open the walkthrough on demand (web account-menu.tsx "Take a tour").
+    SheetItem("Take a tour", Icons.Filled.Explore) { onOpenSection("tour"); onClose() }
     SheetItem(
         // Shiori's user-menu row: "Adult (18+): Hidden / Shown".
         "Adult (18+): " + if (contentLevel == "none") "Hidden" else "Shown",

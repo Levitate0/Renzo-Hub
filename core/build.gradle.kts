@@ -38,6 +38,8 @@ kotlin {
                 implementation(compose.ui)
                 // The update prompt (update/HubUpdates.kt).
                 implementation(compose.material3)
+                // The tour window (tour/TourWindow.kt).
+                implementation(compose.materialIconsExtended)
                 api(libs.kotlinx.serialization.json)
                 api(libs.kotlinx.coroutines.core)
             }

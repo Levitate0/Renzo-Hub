@@ -300,6 +300,12 @@ class Repo(val client: ApiClient) {
     fun captionUrl(subId: String): String = client.absolute("/api/captions/$subId.vtt")
 
     // --- account settings (web-parity surface) ------------------------------
+    /** Remember that this account finished (or skipped) walkthrough [version] (web markToured). */
+    suspend fun markToured(version: Int): PublicUser {
+        val body = buildJsonObject { put("version", version) }
+        return client.post("/api/account/tour", body.toString())
+    }
+
     /** Email for password-reset links; "" clears it. The server requires the
      *  current password for any change (403 wrong / 429 too many tries). */
     suspend fun setEmail(email: String, currentPassword: String): PublicUser {

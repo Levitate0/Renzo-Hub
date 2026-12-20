@@ -1,5 +1,6 @@
 package app.renzoshiori.client.data.network
 
+import app.renzoshiori.client.data.demo.DemoMode
 import app.renzoshiori.client.ShioriApp
 import okhttp3.Request
 import top.levitatemedia.renzo.hub.core.HubSession
@@ -35,6 +36,9 @@ fun registerShioriSigner(app: ShioriApp) {
             // covers outlives it. Renew through the half's own client, which
             // keeps the rotated refresh cookie.
             override fun renew(rejected: Request): Boolean = app.network.renewSession(rejected)
+
+            // The tour's placeholder images (DemoMode).
+            override fun answer(request: Request) = DemoMode.answer(request)
         },
     )
 }

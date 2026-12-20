@@ -26,10 +26,17 @@ private val SESSION_COOKIE = Regex("^fsa_session=([^;]*)")
  * GET /api/titles/:id/play/:ep BLOCKS server-side up to ~45s while the debrid
  * pipeline resolves — the read timeout is 75s for headroom.
  */
-class ApiClient(private val prefs: Prefs) {
+class ApiClient(
+    private val prefs: Prefs,
+    /** False for the background downloader's client: a queued real download must never resolve against the tour's placeholders. */
+    tourDemo: Boolean = true,
+) {
     val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
     val http: OkHttpClient = OkHttpClient.Builder()
+        // The walkthrough's placeholder answers (tour/TourDemo.kt) come first,
+        // so nothing after them runs for an answered call.
+        .apply { if (tourDemo) addInterceptor(top.levitatemedia.renzo.tv.tour.TourDemo.interceptor) }
         // Identify the Hub (see core HUB_USER_AGENT) — servers label the
         // session's device off the login request's User-Agent.
         .addInterceptor { chain ->

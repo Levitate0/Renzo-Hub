@@ -1,5 +1,6 @@
 package app.renzoshiori.client.ui.home
 
+import app.renzoshiori.client.ui.onboarding.TourState
 import top.levitatemedia.renzo.hub.core.CenterClampedBar
 import top.levitatemedia.renzo.hub.core.HubForeground
 import app.renzoshiori.client.ui.util.HubBackHandler
@@ -126,9 +127,8 @@ import app.renzoshiori.client.ui.downloads.DownloadsScreen
 import app.renzoshiori.client.ui.library.LibraryContent
 import app.renzoshiori.client.ui.library.LibraryViewModel
 import app.renzoshiori.client.ui.library.OnlineOfflinePill
-import app.renzoshiori.client.ui.onboarding.TourAnchors
-import app.renzoshiori.client.ui.onboarding.WalkthroughOverlay
-import app.renzoshiori.client.ui.onboarding.tourAnchor
+import top.levitatemedia.renzo.hub.core.tour.TourAnchors
+import top.levitatemedia.renzo.hub.core.tour.tourAnchor
 import app.renzoshiori.client.ui.queue.QueueScreen
 import app.renzoshiori.client.ui.sources.SourcesScreen
 import app.renzoshiori.client.ui.status.StatusScreen
@@ -214,8 +214,6 @@ fun HomeShell(
     libraryVm: LibraryViewModel,
     /** Browse "Read": preview (mihonId, title) live from the source. */
     onPreviewRead: (String, String) -> Unit = { _, _ -> },
-    showTour: Boolean = false,
-    onTourFinish: () -> Unit = {},
 ) {
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
@@ -261,7 +259,7 @@ fun HomeShell(
     // On a set-top box, Back from a section must land somewhere rather than
     // dropping out of the app; Library is home. Touch keeps its existing
     // behaviour untouched.
-    HubBackHandler(enabled = isTv && current != Section.Library) {
+    HubBackHandler(enabled = isTv && current != Section.Library && !TourState.visible) {
         onSectionChange(Section.Library.name)
     }
 
@@ -432,12 +430,6 @@ fun HomeShell(
                     onAccountAction(action)
                 },
             )
-
-            // The walkthrough spotlights real chrome, so it lives over the
-            // shell rather than on a route of its own.
-            if (showTour) {
-                WalkthroughOverlay(onFinish = onTourFinish)
-            }
         }
     }
 
@@ -1237,6 +1229,7 @@ fun ShioriCommandBar(
                         DpadIconButton(
                             icon = Icons.Filled.Menu,
                             contentDescription = "Open sections menu",
+                            modifier = Modifier.tourAnchor(TourAnchors.NAV),
                             onClick = { tvSectionsOpen = true },
                         )
                     }
@@ -1255,7 +1248,9 @@ fun ShioriCommandBar(
             },
             center = {
                 if (!LocalIsTv.current) {
-                    SectionPillsRow(activeSection, metrics) { s -> onSelectSection(s) }
+                    Box(Modifier.tourAnchor(TourAnchors.NAV)) {
+                        SectionPillsRow(activeSection, metrics) { s -> onSelectSection(s) }
+                    }
                 }
             },
             right = {
@@ -1268,7 +1263,7 @@ fun ShioriCommandBar(
                         // TV keeps its ONE search — the in-screen TvSearchBar
                         // with the microphone. A second box up here would be a
                         // near-identical twin that can't take speech.
-                        if (!LocalIsTv.current) {
+                        if (!LocalIsTv.current) Box(Modifier.tourAnchor(TourAnchors.SEARCH)) {
                             DesktopSearchField(
                                 value = libraryState.searchTerm,
                                 onValueChange = libraryVm::setSearch,

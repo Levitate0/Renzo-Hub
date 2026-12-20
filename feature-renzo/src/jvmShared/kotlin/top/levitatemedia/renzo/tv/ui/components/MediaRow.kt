@@ -2,6 +2,7 @@
 
 package top.levitatemedia.renzo.tv.ui.components
 
+import top.levitatemedia.renzo.hub.core.tour.tourAnchor
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -209,7 +210,9 @@ fun MediaGrid(
                         item = item,
                         onClick = { onOpen(item) },
                         width = null,
-                        modifier = Modifier.onFocusChanged { if (it.hasFocus) focusedIndex = index },
+                        modifier = Modifier
+                            .then(if (index == 0) Modifier.tourAnchor("series-card") else Modifier)
+                            .onFocusChanged { if (it.hasFocus) focusedIndex = index },
                     )
                 }
             }

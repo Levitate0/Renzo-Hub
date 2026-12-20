@@ -1,5 +1,6 @@
 package app.renzoshiori.client.data.offline
 
+import app.renzoshiori.client.data.demo.DemoMode
 import top.levitatemedia.renzo.hub.core.HubTarget
 import top.levitatemedia.renzo.hub.core.offline.AssetRole
 import top.levitatemedia.renzo.hub.core.offline.OfflineLibrary
@@ -49,7 +50,9 @@ class OfflineRepository(private val store: HubOfflineFiles) {
         val savedAt: Long,
     )
 
+    // The tour (DemoMode) shows no saved titles: they are the real library.
     fun listSeries(): List<OfflineSeries> {
+        if (DemoMode.active) return emptyList()
         val items = library.listItems()
         return library.listParents().mapNotNull { parent ->
             val mine = items.filter { it.parentId == parent.parentId }
@@ -66,7 +69,7 @@ class OfflineRepository(private val store: HubOfflineFiles) {
     }
 
     fun listChapters(seriesId: String? = null): List<OfflineChapter> =
-        library.listItems(seriesId).map { item ->
+        if (DemoMode.active) emptyList() else library.listItems(seriesId).map { item ->
             val pages = item.assets.filter { it.role == AssetRole.PAGE }.sortedBy { it.index }
             OfflineChapter(
                 seriesId = item.parentId,

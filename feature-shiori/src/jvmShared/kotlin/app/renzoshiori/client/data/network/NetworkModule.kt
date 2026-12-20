@@ -323,6 +323,8 @@ class NetworkModule(private val tokenStore: TokenStore) {
     private val okHttpClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
             .cookieJar(cookieJar)
+            // The tour answers from placeholder data and drops writes (DemoMode).
+            .addInterceptor(app.renzoshiori.client.data.demo.DemoMode.interceptor)
             // Identify the Hub (see core HUB_USER_AGENT): the server labels
             // sessions off the login UA — the OkHttp default read as
             // "Browser" in the devices list.

@@ -51,6 +51,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.renzoshiori.client.ui.theme.RenzoColors
+import top.levitatemedia.renzo.hub.core.tour.TourAnchors
+import top.levitatemedia.renzo.hub.core.tour.tourAnchor
+import kotlinx.coroutines.flow.first
 import app.renzoshiori.client.ui.tv.LocalIsTv
 import app.renzoshiori.client.ui.util.screenWidthDp
 
@@ -90,6 +93,20 @@ fun SeriesDetailScreen(
     }
 
     val wide = !LocalIsTv.current && screenWidthDp() >= 1024.dp
+    val narrowList = androidx.compose.foundation.lazy.rememberLazyListState()
+    // The tour's steps on a phone: the sources card sits below every chapter,
+    // out of reach of bringIntoView, and the hero scrolls away from it.
+    val tourTarget = TourAnchors.requested
+    LaunchedEffect(tourTarget, wide) {
+        if (wide) return@LaunchedEffect
+        when (tourTarget) {
+            "series-actions" -> narrowList.scrollToItem(0)
+            "series-sources" -> {
+                androidx.compose.runtime.snapshotFlow { narrowList.layoutInfo.totalItemsCount }.first { it > 3 }
+                narrowList.scrollToItem(narrowList.layoutInfo.totalItemsCount - 2)
+            }
+        }
+    }
 
     Scaffold(
         containerColor = RenzoColors.Background,
@@ -216,23 +233,26 @@ fun SeriesDetailScreen(
                                 .fillMaxHeight()
                                 .verticalScroll(rememberScrollState()),
                         ) {
-                            SeriesSourcesSection(state = state, baseUrl = vm.baseUrl, vm = vm)
+                            Box(Modifier.tourAnchor("series-sources")) {
+                                SeriesSourcesSection(state = state, baseUrl = vm.baseUrl, vm = vm)
+                            }
                             // TODO(nav): no queue route reachable from here yet — link hidden.
                             SeriesDownloadsPanel(state = state, baseUrl = vm.baseUrl, onOpenQueue = null)
                             Spacer(Modifier.height(16.dp))
                         }
                         // Right column — the always-visible chapters list.
                         LazyColumn(
-                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                            modifier = Modifier.weight(1f).fillMaxHeight().tourAnchor("series-chapters"),
                             contentPadding = PaddingValues(bottom = 24.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            chapterListItems(state, vm, seriesId, onReadChapter)
+                            chapterListItems(state, vm, seriesId, onReadChapter, anchorHeader = false)
                         }
                     }
                 }
 
                 else -> LazyColumn(
+                    state = narrowList,
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(bottom = 32.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -254,7 +274,9 @@ fun SeriesDetailScreen(
                     // ── Sources ──
                     item(key = "sources") {
                         Spacer(Modifier.height(16.dp))
-                        SeriesSourcesSection(state = state, baseUrl = vm.baseUrl, vm = vm)
+                        Box(Modifier.tourAnchor("series-sources")) {
+                            SeriesSourcesSection(state = state, baseUrl = vm.baseUrl, vm = vm)
+                        }
                     }
 
                     // ── Latest downloads ──
@@ -435,6 +457,7 @@ private fun LazyListScope.chapterListItems(
     vm: SeriesDetailViewModel,
     seriesId: String,
     onReadChapter: (seriesId: String, chapterNumber: Double) -> Unit,
+    anchorHeader: Boolean = true,
 ) {
     // Sticky, not a plain item: this header carries the filter, the action
     // chips and the whole multi-select toolbar, and a series can run to
@@ -448,6 +471,7 @@ private fun LazyListScope.chapterListItems(
     stickyHeader(key = "chapters-header") {
         Column(
             modifier = Modifier
+                .then(if (anchorHeader) Modifier.tourAnchor("series-chapters") else Modifier)
                 .fillMaxWidth()
                 .background(RenzoColors.Background)
                 .padding(horizontal = 16.dp)

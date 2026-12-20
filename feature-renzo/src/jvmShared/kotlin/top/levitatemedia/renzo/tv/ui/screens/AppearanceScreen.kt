@@ -2,6 +2,7 @@
 
 package top.levitatemedia.renzo.tv.ui.screens
 
+import top.levitatemedia.renzo.hub.core.tour.tourAnchor
 import androidx.compose.foundation.background
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -108,6 +109,7 @@ fun AppearanceScreen(app: AppServices, onClose: () -> Unit) {
             )
             Spacer(Modifier.height(20.dp))
 
+            Box(Modifier.tourAnchor("appearance-themes")) {
             SettingsCard(
                 title = "Theme",
                 description = "Pick a look. Applies instantly and syncs to your account.",
@@ -121,6 +123,7 @@ fun AppearanceScreen(app: AppServices, onClose: () -> Unit) {
                         PresetCard(preset, selected = preset.id == presetId) { push(preset.id, accent) }
                     }
                 }
+            }
             }
 
             Spacer(Modifier.height(16.dp))

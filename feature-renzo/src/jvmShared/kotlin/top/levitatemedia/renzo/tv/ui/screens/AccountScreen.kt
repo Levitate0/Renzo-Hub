@@ -1,5 +1,6 @@
 package top.levitatemedia.renzo.tv.ui.screens
 
+import top.levitatemedia.renzo.hub.core.tour.tourAnchor
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -148,12 +149,14 @@ fun AccountScreen(
     SettingsScaffold(title = "Account", onBack = { app.nav.back() }, snackbar = snackbar) { padding ->
         val wide = !LocalIsTv.current && screenWidthDp() >= 1024.dp
         val sectionNav: @Composable () -> Unit = {
-            SettingsSectionNav(
-                sections = sections,
-                activeId = current,
-                onChange = { current = it },
-                drawerTitle = "Account",
-            )
+            Box(Modifier.tourAnchor("section-nav")) {
+                SettingsSectionNav(
+                    sections = sections,
+                    activeId = current,
+                    onChange = { current = it },
+                    drawerTitle = "Account",
+                )
+            }
         }
         val sectionContent: @Composable () -> Unit = {
             Column(Modifier.fillMaxWidth()) {

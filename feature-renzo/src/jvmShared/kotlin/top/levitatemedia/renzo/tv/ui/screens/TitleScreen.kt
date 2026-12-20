@@ -1,5 +1,10 @@
 package top.levitatemedia.renzo.tv.ui.screens
 
+import top.levitatemedia.renzo.tv.tour.TourDemo
+import top.levitatemedia.renzo.hub.core.tour.TourAnchors
+import top.levitatemedia.renzo.hub.core.tour.tourAnchor
+import kotlinx.coroutines.flow.first
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -236,6 +241,7 @@ fun TitleScreen(
                     }
                 }
 
+                val listState = androidx.compose.foundation.lazy.rememberLazyListState()
                 val hero: @Composable () -> Unit = {
                     TitleHero(
                         d = d,
@@ -286,6 +292,7 @@ fun TitleScreen(
                     item(key = "season-bar") { SeasonBar(d, onOpenTitle) }
                     if (d.episodeList.isNotEmpty()) {
                         item(key = "eps-header") {
+                            Box(Modifier.tourAnchor("title-episodes")) {
                             EpisodesHeader(
                                 d = d,
                                 todayIso = todayIso,
@@ -294,7 +301,8 @@ fun TitleScreen(
                                 downloadsDenied = downloadsDenied,
                                 onMarkSeason = { target -> setProgress(target) },
                                 onSaveSeason = {
-                                    app.prefs.serverUrl?.let { base ->
+                                    if (TourDemo.active) toast("Not saved during the tour")
+                                    else app.prefs.serverUrl?.let { base ->
                                         val nums = d.episodeList.filter { it.hasFile }.map { it.number }
                                         if (nums.isNotEmpty()) {
                                             enqueueEpisodes(d, nums, base, app.prefs.lastUsername?.lowercase())
@@ -312,6 +320,7 @@ fun TitleScreen(
                                     }
                                 },
                             )
+                            }
                         }
                         val chunks = d.episodeList.chunked(epCols)
                         items(chunks.size, key = { "eps-row-$it" }) { i ->
@@ -340,7 +349,8 @@ fun TitleScreen(
                                             }
                                         },
                                         onSaveOffline = {
-                                            app.prefs.serverUrl?.let { base ->
+                                            if (TourDemo.active) toast("Not saved during the tour")
+                                            else app.prefs.serverUrl?.let { base ->
                                                 enqueueEpisodes(d, listOf(ep.number), base, app.prefs.lastUsername?.lowercase())
                                                 offlineRevision++
                                             }
@@ -367,10 +377,26 @@ fun TitleScreen(
                     }
                 }
 
+                // The tour's targets sit in lazy rows that may not be composed
+                // yet, so its steps scroll them in (bringIntoView needs them on).
+                val tourTarget = TourAnchors.requested
+                LaunchedEffect(tourTarget, wide) {
+                    val key = when (tourTarget) {
+                        "series-actions" -> if (wide) null else "hero"
+                        "title-seasons" -> "season-bar"
+                        "title-episodes" -> "eps-header"
+                        else -> null
+                    } ?: return@LaunchedEffect
+                    snapshotFlow { listState.layoutInfo.totalItemsCount }.first { it > 1 }
+                    val index = (if (wide) 0 else 1) + when (key) { "hero" -> -1; "season-bar" -> 0; else -> 1 }
+                    runCatching { listState.scrollToItem(index.coerceAtLeast(0)) }
+                }
+
                 if (wide) {
                     Column(Modifier.fillMaxSize()) {
                         hero()
                         LazyColumn(
+                            state = listState,
                             modifier = Modifier
                                 .weight(1f)
                                 .widthIn(max = 1280.dp)
@@ -383,6 +409,7 @@ fun TitleScreen(
                     }
                 } else {
                     LazyColumn(
+                        state = listState,
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(bottom = 32.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -670,7 +697,7 @@ private fun TitleHero(
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.padding(top = 4.dp),
+                modifier = Modifier.padding(top = 4.dp).tourAnchor("series-actions"),
             ) {
                 val label = when {
                     resume != null -> "Resume E$playEp · ${resumeClock(resume.positionMs)}"
@@ -1132,7 +1159,10 @@ private fun RailHeading(title: String, count: Int? = null) {
 private fun SeasonBar(d: TitleDetail, onOpenTitle: (Int) -> Unit) {
     val chain = remember(d) { orderedSeasons(d) }
     if (chain.size < 2) return
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp).tourAnchor("title-seasons"),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
         RailHeading("Seasons", chain.size)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(end = 24.dp)) {
             items(chain, key = { it.id }) { ref ->

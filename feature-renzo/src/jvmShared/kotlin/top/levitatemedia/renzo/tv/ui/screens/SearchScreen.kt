@@ -49,7 +49,7 @@ import top.levitatemedia.renzo.tv.ui.theme.RenzoColors
  * (MainActivity swaps tab composables out of composition, which discards
  * `remember` state; this lives for the process instead).
  */
-private object SearchState {
+internal object SearchState {
     val query = mutableStateOf("")
     val results = mutableStateOf<List<CardItem>>(emptyList())
     /** The query the current results are for; null = nothing searched yet. */

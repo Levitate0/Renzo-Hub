@@ -132,7 +132,7 @@ class RenzoDownloadSource(private val repo: Repo) : DownloadSource {
 object RenzoOfflineWiring {
     fun install() {
         val prefs = Prefs()
-        val client = ApiClient(prefs)
+        val client = ApiClient(prefs, tourDemo = false)
 
         HubSession.register(
             HubTarget.Renzo,
@@ -146,6 +146,9 @@ object RenzoOfflineWiring {
                 // the response the daily rotation lands on. See
                 // ApiClient.captureSession.
                 override fun onResponse(response: Response) = client.captureSession(response)
+
+                // The walkthrough's placeholder posters and thumbnails.
+                override fun answer(request: Request) = top.levitatemedia.renzo.tv.tour.TourDemo.answer(request)
 
                 // Nothing to renew with: the cookie IS the session. But a 401
                 // can be about a cookie that has since been replaced, by a

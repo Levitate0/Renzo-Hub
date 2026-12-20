@@ -1,5 +1,6 @@
 package app.renzoshiori.client.ui.sources
 
+import top.levitatemedia.renzo.hub.core.tour.tourAnchor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -180,6 +181,7 @@ fun SourcesScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .padding(start = 16.dp, end = 16.dp, top = 16.dp)
+                    .tourAnchor("sources-tabs")
                     .height(36.dp)
                     .clip(RoundedCornerShape(8.dp))
                     .background(RenzoColors.Muted)
@@ -199,7 +201,9 @@ fun SourcesScreen(
 
             Box(modifier = Modifier.weight(1f)) {
                 when (shown) {
-                    TAB_SOURCES -> SourcesTab(api, baseUrl, snackbar, canManage, canOwner)
+                    TAB_SOURCES -> Box(Modifier.tourAnchor("sources-list")) {
+                        SourcesTab(api, baseUrl, snackbar, canManage, canOwner)
+                    }
                     TAB_HEALTH -> HealthTab(api) { provider ->
                         migrateFrom = provider
                         tab = TAB_MIGRATE
