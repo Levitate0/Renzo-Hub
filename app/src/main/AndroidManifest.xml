@@ -56,17 +56,6 @@
         <!-- network_security_config: cleartext stays allowed (LAN servers by
              IP have no cert); why, and what guards it, is written there. -->
 
-        <!-- Serves the downloaded update APK to the system installer. -->
-        <provider
-            android:name="androidx.core.content.FileProvider"
-            android:authorities="${applicationId}.updates"
-            android:exported="false"
-            android:grantUriPermissions="true">
-            <meta-data
-                android:name="android.support.FILE_PROVIDER_PATHS"
-                android:resource="@xml/update_paths" />
-        </provider>
-
         <activity
             android:name=".HubActivity"
             android:exported="true"
@@ -81,5 +70,6 @@
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity>
+        <receiver android:name=".UpdateInstallReceiver" android:exported="false" />
     </application>
 </manifest>
