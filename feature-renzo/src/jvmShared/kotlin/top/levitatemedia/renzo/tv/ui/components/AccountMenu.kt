@@ -237,6 +237,8 @@ private fun ProjectLinksRow() {
     val links = listOf(
         Triple("GitHub", "https://github.com/Levitate0/Renzo", Res.drawable.ic_github),
         Triple("Website", "https://renzo-apps.levitatemedia.top", Res.drawable.ic_globe),
+        // Google Play requires the policy to be reachable inside the app.
+        Triple("Privacy policy", "https://renzo-apps.levitatemedia.top/privacy/hub", Res.drawable.ic_globe),
     )
     val inert = top.levitatemedia.renzo.hub.core.HubPlatform.isTv
     Row(
