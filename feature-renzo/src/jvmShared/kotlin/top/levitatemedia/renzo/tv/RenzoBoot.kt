@@ -206,6 +206,11 @@ private fun AppRoot(app: AppServices, onSwitchApp: (() -> Unit)?, onSessionLost:
     // Remote Back walks the stack; at the root it leaves the app (system
     // default). The drawer's own BackHandler wins while it is open.
     RenzoBackHandler(enabled = nav.stack.size > 1 && !RenzoTour.visible) { nav.back() }
+    // Search results carry a "‹ Back" to Discover; system Back does the same
+    // instead of leaving the app from what reads as a pushed page.
+    RenzoBackHandler(enabled = nav.stack.size == 1 && nav.tab.value == Tab.Search && !RenzoTour.visible) {
+        nav.tab.value = Tab.Discover
+    }
 
     // The walkthrough: opens itself once per account (tourVersion), follows
     // its steps from page to page, and closes the menus it would sit behind.
