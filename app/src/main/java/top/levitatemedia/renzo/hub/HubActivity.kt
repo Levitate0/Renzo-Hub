@@ -40,6 +40,9 @@ import top.levitatemedia.renzo.tv.RenzoRoot
  */
 private const val SLEEP_THRESHOLD_MS = 5 * 60 * 1000L
 
+/** Back presses closer than this are one double/triple tap, not a new intent. */
+private const val QUICK_BACK_MS = 600L
+
 class HubActivity : ComponentActivity() {
     private var renzoHost: RenzoHost? = null
 
@@ -68,6 +71,19 @@ class HubActivity : ComponentActivity() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         AndroidReleasePlatform.permissionAsker = askNotify
         openFromIntent(intent)
+        // Lowest-priority Back (registered before any screen's BackHandler):
+        // reached only when no screen took it, i.e. at a half's home or the
+        // picker. A fast second press that lands here after the first popped a
+        // screen is swallowed instead of leaving the app.
+        // shortcut: timed off KEYCODE_BACK (remotes, 3-button nav); gesture Back sends no key, upgrade if double swipes exit.
+        onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (quickBack) return
+                isEnabled = false
+                onBackPressedDispatcher.onBackPressed()
+                isEnabled = true
+            }
+        })
         // Downloads left queued (the app or its service was killed mid-batch)
         // start again with the app; nothing else restarted them (review
         // finding 15). From the Activity: a foreground service may not be
@@ -163,6 +179,18 @@ class HubActivity : ComponentActivity() {
     }
 
     /** singleTask: a second `am start` reuses this instance. */
+    private var lastBackUp = 0L
+    private var quickBack = false
+
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        if (event.keyCode == android.view.KeyEvent.KEYCODE_BACK && event.action == android.view.KeyEvent.ACTION_UP) {
+            val now = android.os.SystemClock.uptimeMillis()
+            quickBack = now - lastBackUp < QUICK_BACK_MS
+            lastBackUp = now
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
