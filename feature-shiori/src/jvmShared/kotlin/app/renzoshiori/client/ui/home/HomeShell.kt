@@ -699,9 +699,9 @@ private fun StatChip(icon: ImageVector, value: String, color: Color) {
 private fun ExternalLinksRow() {
     val links = listOf(
         Triple("GitHub", "https://github.com/Levitate0/Renzo-Shiori", Res.drawable.ic_github),
-        Triple("Website", "https://renzo-apps.levitatemedia.top", Res.drawable.ic_globe),
+        Triple("Website", "https://renzo-ecosystem.levitatemedia.top", Res.drawable.ic_globe),
         // Google Play requires the policy to be reachable inside the app.
-        Triple("Privacy policy", "https://renzo-apps.levitatemedia.top/privacy/hub", Res.drawable.ic_globe),
+        Triple("Privacy policy", "https://renzo-ecosystem.levitatemedia.top/privacy/hub", Res.drawable.ic_globe),
     )
     Row(
         horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),

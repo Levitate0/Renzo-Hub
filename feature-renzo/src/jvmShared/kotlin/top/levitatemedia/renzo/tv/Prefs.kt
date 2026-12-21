@@ -65,6 +65,10 @@ class Prefs {
      * Last signed-in username. Only used to label the UI when the server can't
      * be reached at boot and there is no /me response to name the user with.
      */
+    /** Users who dismissed Discover's "no tracker linked" note (web: renzo:tracker-note-dismissed:<id>). */
+    fun trackerNoteDismissed(userId: String): Boolean = p.getString("trackerNoteDismissed:$userId", null) == "1"
+    fun dismissTrackerNote(userId: String) = p.putString("trackerNoteDismissed:$userId", "1")
+
     var lastUsername: String?
         get() = p.getString("lastUsername", null)?.takeIf { it.isNotBlank() }
         set(v) = p.putString("lastUsername", v)

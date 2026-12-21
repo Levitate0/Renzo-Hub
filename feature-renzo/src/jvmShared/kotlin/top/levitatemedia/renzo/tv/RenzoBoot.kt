@@ -339,7 +339,7 @@ private fun AppRoot(app: AppServices, onSwitchApp: (() -> Unit)?, onSessionLost:
                     .padding(top = 12.dp),
             ) {
                 when (nav.tab.value) {
-                    Tab.Discover -> HomeScreen(app, openCard)
+                    Tab.Discover -> HomeScreen(app, openCard, onLinkTracker = { nav.push(Screen.Account("credentials")) })
                     Tab.Library -> LibraryScreen(app, openCard)
                     Tab.Updates -> UpdatesScreen(app, openCard)
                     Tab.History -> HistoryScreen(app, openCard)

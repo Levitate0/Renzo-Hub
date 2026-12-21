@@ -3,6 +3,10 @@ package top.levitatemedia.renzo.tv.ui.screens
 import top.levitatemedia.renzo.hub.core.tour.tourAnchor
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -53,7 +57,7 @@ private val CAT_LABELS = linkedMapOf(
 
 /** Discover tab, loaded concurrently like the web's three row queries. */
 @Composable
-fun HomeScreen(app: AppServices, onOpen: (CardItem) -> Unit) {
+fun HomeScreen(app: AppServices, onOpen: (CardItem) -> Unit, onLinkTracker: () -> Unit = {}) {
     var error by remember { mutableStateOf<String?>(null) }
     var partialFail by remember { mutableStateOf(false) }
     var trending by remember { mutableStateOf<List<CardItem>>(emptyList()) }
@@ -142,6 +146,7 @@ fun HomeScreen(app: AppServices, onOpen: (CardItem) -> Unit) {
         // page (the old fit-to-window split squeezed Shiori-sized cards).
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             ContentRibbon(app)
+            TrackerNote(app, onLinkTracker)
             Notes(malNote, partialFail)
             val spot = rows["trending"].orEmpty().filter { it.id != null }.take(7)
             if (spot.isNotEmpty()) {
@@ -214,6 +219,57 @@ private fun ContentRibbon(app: AppServices) {
         modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
     ) {
         Box(Modifier.tourAnchor("adult-toggle")) { AdultToggle(app.contentLevel.value) { app.setContentLevel(it) } }
+    }
+}
+
+/**
+ * Shown while the account has neither AniList nor MyAnimeList linked. Browsing
+ * works without one (public AniList data); what's missing is list import,
+ * progress sync and auto-download. Dismissed per account.
+ * Web twin: app/page.tsx TrackerNote.
+ */
+@Composable
+private fun TrackerNote(app: AppServices, onLink: () -> Unit) {
+    val user = app.user.value ?: return
+    var dismissed by remember(user.id) { mutableStateOf(app.prefs.trackerNoteDismissed(user.id)) }
+    if (user.anilistConnected || user.malConnected || dismissed) return
+    Row(
+        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 12.dp)
+            .background(androidx.compose.ui.graphics.Color(0x1AF59E0B), androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+            .border(1.dp, androidx.compose.ui.graphics.Color(0x66F59E0B), androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                "No AniList or MyAnimeList account linked.",
+                color = RenzoColors.Foreground,
+                fontSize = 14.sp,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+            )
+            Text(
+                "You can browse and watch, but your list won't import, progress won't sync, " +
+                    "and nothing on your Watching list auto-downloads.",
+                color = RenzoColors.Foreground,
+                fontSize = 14.sp,
+            )
+            androidx.compose.material3.TextButton(onClick = onLink, contentPadding = PaddingValues(0.dp)) {
+                Text("Link an account ›", color = RenzoColors.Primary, fontSize = 14.sp)
+            }
+        }
+        androidx.compose.material3.IconButton(onClick = {
+            app.prefs.dismissTrackerNote(user.id)
+            dismissed = true
+        }) {
+            androidx.compose.material3.Icon(
+                androidx.compose.material.icons.Icons.Filled.Close,
+                contentDescription = "Dismiss",
+                tint = RenzoColors.MutedForeground,
+            )
+        }
     }
 }
 
