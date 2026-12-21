@@ -266,7 +266,7 @@ fun SeriesHeroSection(
             // ── Title (web: text-2xl → md:text-[34px]) ──
             // Selectable (user direction 2026-08-19): the title and byline are
             // exactly what people copy out to search elsewhere.
-            androidx.compose.foundation.text.selection.SelectionContainer {
+            top.levitatemedia.renzo.hub.core.HubSelectable {
                 Text(
                     state.title,
                     fontSize = if (heroWide) 34.sp else 26.sp,
@@ -283,7 +283,7 @@ fun SeriesHeroSection(
                 val suffix =
                     if (series.artist.isNotEmpty() && series.artist != series.author)
                         " · illust. ${series.artist}" else ""
-                androidx.compose.foundation.text.selection.SelectionContainer {
+                top.levitatemedia.renzo.hub.core.HubSelectable {
                     Text(
                         "by ${series.author}$suffix",
                         style = MaterialTheme.typography.bodySmall,
@@ -355,7 +355,7 @@ fun SeriesHeroSection(
             if (series.description.isNotBlank()) {
                 // Web: max-w-[70ch] so desktop lines stay readable.
                 Column(modifier = if (heroWide) Modifier.widthIn(max = 640.dp) else Modifier) {
-                    androidx.compose.foundation.text.selection.SelectionContainer {
+                    top.levitatemedia.renzo.hub.core.HubSelectable {
                         Text(
                             series.description,
                             style = MaterialTheme.typography.bodySmall,

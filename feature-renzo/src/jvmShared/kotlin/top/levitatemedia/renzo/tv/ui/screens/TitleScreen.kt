@@ -604,7 +604,7 @@ private fun TitleHero(
                 }
             }
 
-            androidx.compose.foundation.text.selection.SelectionContainer {
+            top.levitatemedia.renzo.hub.core.HubSelectable {
                 Text(
                     d.displayTitle,
                     fontSize = if (heroWide) 34.sp else 26.sp,
@@ -618,7 +618,7 @@ private fun TitleHero(
 
             // Shiori's "by author" line: the romaji title, when it differs.
             if (d.romaji.isNotBlank() && d.romaji != d.displayTitle) {
-                androidx.compose.foundation.text.selection.SelectionContainer {
+                top.levitatemedia.renzo.hub.core.HubSelectable {
                     Text(d.romaji, style = MaterialTheme.typography.bodySmall, color = RenzoColors.MutedForeground)
                 }
             }
@@ -669,7 +669,7 @@ private fun TitleHero(
 
             if (!desc.isNullOrBlank()) {
                 Column(modifier = if (heroWide) Modifier.widthIn(max = 640.dp) else Modifier) {
-                    androidx.compose.foundation.text.selection.SelectionContainer {
+                    top.levitatemedia.renzo.hub.core.HubSelectable {
                         Text(
                             desc,
                             style = MaterialTheme.typography.bodySmall,

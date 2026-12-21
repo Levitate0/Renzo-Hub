@@ -1514,7 +1514,7 @@ private fun CloudLatestDetailsSheet(
                             )
                         }
                     }
-                    androidx.compose.foundation.text.selection.SelectionContainer {
+                    top.levitatemedia.renzo.hub.core.HubSelectable {
                     Text(
                         item.title,
                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
@@ -1587,7 +1587,7 @@ private fun CloudLatestDetailsSheet(
                 }
 
                 // Description section.
-                androidx.compose.foundation.text.selection.SelectionContainer {
+                top.levitatemedia.renzo.hub.core.HubSelectable {
                 Text(
                     item.description?.takeIf { it.isNotBlank() } ?: "No description available",
                     style = MaterialTheme.typography.bodySmall,
@@ -1817,7 +1817,7 @@ private fun CloudLatestDetailsDialog(
                     ) {
                         // Selectable (user direction 2026-08-19): the title is
                         // what gets copied out to search elsewhere.
-                        androidx.compose.foundation.text.selection.SelectionContainer {
+                        top.levitatemedia.renzo.hub.core.HubSelectable {
                         Text(
                             item.title,
                             fontSize = 17.sp,
@@ -1868,7 +1868,7 @@ private fun CloudLatestDetailsDialog(
                     // Web: a plain <p> (newlines collapse to spaces) with NO
                     // clamp at lg — the card's scrolling content area absorbs
                     // a long synopsis instead of truncating it.
-                    androidx.compose.foundation.text.selection.SelectionContainer {
+                    top.levitatemedia.renzo.hub.core.HubSelectable {
                     Text(
                         item.description?.takeIf { it.isNotBlank() }
                             ?.replace(Regex("\\s+"), " ")
