@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -233,7 +235,11 @@ fun TourWindow(
     val padPx = with(density) { SPOTLIGHT_PAD_DP.dp.toPx() }
     val gapPx = with(density) { GAP_DP.dp.toPx() }
     val vw = boxSize.width
-    val vh = boxSize.height
+    // The overlay spans the whole window; keep the card clear of the status
+    // and navigation bars (a tablet's taskbar hid Next on tall targets).
+    val insetTop = maxOf(0f, WindowInsets.safeDrawing.getTop(density) - origin.y)
+    val vh = boxSize.height - WindowInsets.safeDrawing.getBottom(density)
+    val topLimit = marginPx + insetTop
     val cardWidthDp = minOf(400f, (vw / density.density) - 24f).coerceAtLeast(200f)
     val cardWidthPx = with(density) { cardWidthDp.dp.toPx() }
     val h = if (cardHeightPx > 0) cardHeightPx.toFloat() else with(density) { 240.dp.toPx() }
@@ -241,18 +247,18 @@ fun TourWindow(
     // Prefer below the target, flip above if it would run off the bottom. A
     // target too tall for either (a whole column) gets the window over its
     // lower edge instead, without an arrow.
-    var top = maxOf(marginPx, (vh - h) / 2f)
+    var top = maxOf(topLimit, (vh - h) / 2f)
     var left = maxOf(marginPx, (vw - cardWidthPx) / 2f)
     var arrowX: Float? = null
     var arrowBelowCard = false
     if (rect != null) {
         val below = rect.bottom + gapPx
         val fitsBelow = below + h + marginPx <= vh
-        val fitsAbove = rect.top - gapPx - h >= marginPx
+        val fitsAbove = rect.top - gapPx - h >= topLimit
         val targetCx = rect.left + rect.width / 2f
         left = minOf(maxOf(marginPx, targetCx - cardWidthPx / 2f), vw - cardWidthPx - marginPx)
         if (!fitsBelow && !fitsAbove) {
-            top = maxOf(marginPx, vh - h - marginPx * 2)
+            top = maxOf(topLimit, vh - h - marginPx * 2)
         } else {
             top = if (fitsBelow) below else rect.top - gapPx - h
             arrowX = minOf(maxOf(with(density) { 16.dp.toPx() }, targetCx - left), cardWidthPx - with(density) { 16.dp.toPx() })
