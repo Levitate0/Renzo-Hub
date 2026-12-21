@@ -433,6 +433,10 @@ fun HomeShell(
         }
     }
 
+    // Back closes an open drawer (the M3 drawer doesn't), rather than leaving
+    // the app. Registered after the TV handler so it wins while open.
+    HubBackHandler(enabled = drawerState.isOpen) { scope.launch { drawerState.close() } }
+
     // TV used to keep a persistent left rail here; it now rides the same wide
     // command bar as desktop.
     run {
