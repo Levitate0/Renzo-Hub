@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -312,7 +313,11 @@ private fun SignedInNavHost(
     app.renzoshiori.client.ui.downloads.OfflineWatcher()
 
     androidx.compose.foundation.layout.Column(
-        modifier = androidx.compose.ui.Modifier.fillMaxSize(),
+        // The wide bar sits at the very top, so on a tablet it must clear the
+        // status bar itself (the narrow shell pads its own bar).
+        modifier = androidx.compose.ui.Modifier.fillMaxSize().then(
+            if (wide && !chromeless) androidx.compose.ui.Modifier.statusBarsPadding() else androidx.compose.ui.Modifier,
+        ),
     ) {
         if (wide && !chromeless) {
             ShioriCommandBar(
