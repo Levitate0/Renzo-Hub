@@ -87,7 +87,7 @@ private fun parseRedownloadEnabled(json: String?): Boolean =
     (parsePrefsObject(json)?.get(KEY_REDOWNLOAD) as? JsonPrimitive)?.booleanOrNull ?: true
 
 private fun parseReplacePermanent(json: String?): Boolean =
-    (parsePrefsObject(json)?.get(KEY_REPLACE_PERMANENT) as? JsonPrimitive)?.booleanOrNull ?: true
+    (parsePrefsObject(json)?.get(KEY_REPLACE_PERMANENT) as? JsonPrimitive)?.booleanOrNull ?: false
 
 /**
  * Round-trips the FULL existing preferences blob and only overrides the one key

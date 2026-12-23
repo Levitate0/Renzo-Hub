@@ -707,10 +707,9 @@ private fun ColumnScope.DownloadSettingsSection(
         onCheckedChange = { if (upgradesOn) update(s.copy(replacePermanentCopies = it)) },
         label = "Let the top source replace permanent copies",
         hint = "Off: a chapter from a permanent source is kept even when a higher temporary " +
-            "source has it. On: users get a “Replace permanent copies” switch (on by default) " +
-            "under Sources › Default Priority Order, so the top source's copy replaces the " +
-            "permanent file for their series. Your own account has the same switch, so you can " +
-            "offer this to others and keep it off for yourself.",
+            "source has it. On: every user, you included, gets a “Replace permanent copies” " +
+            "switch under Sources › Default Priority Order. It starts off for everyone; a user " +
+            "who turns it on lets the top source's copy replace the permanent file for their series.",
         modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp).alpha(if (upgradesOn) 1f else 0.5f),
     )
     CardDivider()
