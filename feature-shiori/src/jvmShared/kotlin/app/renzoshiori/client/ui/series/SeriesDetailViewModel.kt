@@ -882,6 +882,12 @@ class SeriesDetailViewModel(
 
     fun exitSelection() = _state.update { it.copy(selecting = false, selected = emptySet()) }
 
+    /** Press and hold a chapter: start selecting with it; while selecting, a hold toggles like a tap. */
+    fun longPressSelect(number: Double) = _state.update {
+        if (it.selecting) it.copy(selected = if (number in it.selected) it.selected - number else it.selected + number)
+        else it.copy(selecting = true, selected = setOf(number))
+    }
+
     fun toggleSelected(number: Double) = _state.update {
         it.copy(selected = if (number in it.selected) it.selected - number else it.selected + number)
     }

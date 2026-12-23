@@ -1367,7 +1367,7 @@ private fun ConfirmStage(
         val meta: @Composable () -> Unit = { ConfirmMeta(coverRow, displayTitle, baseUrl, narrow) }
         val table: @Composable () -> Unit = {
             Column {
-                if (!narrow) SourceTableHead(rows, onRows)
+                SourceTableHead(rows, onRows, narrow)
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1511,13 +1511,14 @@ private fun ConfirmMeta(coverRow: ConfirmRow?, displayTitle: String, baseUrl: St
 
 /** .src-table-head: "Track from these sources", the N OF M pill, Select all. */
 @Composable
-private fun SourceTableHead(rows: List<ConfirmRow>, onRows: (List<ConfirmRow>) -> Unit) {
+private fun SourceTableHead(rows: List<ConfirmRow>, onRows: (List<ConfirmRow>) -> Unit, narrow: Boolean = false) {
     val selected = rows.count { it.isSelected }
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+        modifier = Modifier.fillMaxWidth().padding(bottom = if (narrow) 8.dp else 10.dp),
     ) {
-        Text(
+        // Web (globals.css, phone): the heading goes for room; the pill and Select all stay.
+        if (narrow) Spacer(Modifier.weight(1f)) else Text(
             buildAnnotatedString {
                 append("Track from ")
                 withStyle(SpanStyle(fontStyle = FontStyle.Italic, color = Cmd.FgMuted)) { append("these sources") }

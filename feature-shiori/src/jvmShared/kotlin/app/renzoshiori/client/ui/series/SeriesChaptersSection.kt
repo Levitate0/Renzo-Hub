@@ -2,6 +2,8 @@ package app.renzoshiori.client.ui.series
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.platform.LocalFocusManager
@@ -411,6 +413,7 @@ fun ChapterRow(
     // One focus state per target in the row: the row itself, the split
     // re-download button and its source dropdown are separately reachable.
     val rowFocus = rememberFocusState()
+    val haptic = LocalHapticFeedback.current
     val redownloadFocus = rememberFocusState()
     val sourceMenuFocus = rememberFocusState()
     val selected = chapter.number in state.selected
@@ -446,7 +449,14 @@ fun ChapterRow(
                 MaterialTheme.shapes.small,
             )
             .focusRing(rowFocus.focused, 8.dp)
-            .tvClickable(onFocused = rowFocus::set) {
+            .tvClickable(
+                onFocused = rowFocus::set,
+                // Web: chapter-row.tsx onLongPressSelect.
+                onLongClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    vm.longPressSelect(chapter.number)
+                },
+            ) {
                 if (selecting) vm.toggleSelected(chapter.number) else onOpenChapter(chapter.number)
             }
             .padding(horizontal = 12.dp, vertical = 10.dp)

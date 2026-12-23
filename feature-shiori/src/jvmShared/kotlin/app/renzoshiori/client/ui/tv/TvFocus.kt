@@ -3,6 +3,7 @@ package app.renzoshiori.client.ui.tv
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -49,17 +50,26 @@ fun rememberIsTvDevice(): Boolean = androidx.compose.runtime.remember {
 fun Modifier.focusRing(focused: Boolean, radius: Dp = 10.dp): Modifier =
     if (focused) border(3.dp, RenzoColors.Primary, RoundedCornerShape(radius)) else this
 
-/** Focusable + clickable with a focus-state callback — the standard tile wrapper. */
+/**
+ * Focusable + clickable with a focus-state callback — the standard tile wrapper.
+ * [onLongClick]: press and hold (touch, mouse, or a held D-pad centre on TV);
+ * web twin hooks/use-long-press.ts.
+ */
 @Composable
 fun Modifier.tvClickable(
     onFocused: (Boolean) -> Unit,
     enabled: Boolean = true,
+    onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
 ): Modifier {
     val interaction = remember { MutableInteractionSource() }
     return this
         .onFocusChanged { onFocused(it.isFocused) }
-        .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick)
+        .then(
+            if (onLongClick == null) Modifier.clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick)
+            else Modifier.combinedClickable(interactionSource = interaction, indication = null, enabled = enabled,
+                onLongClick = onLongClick, onClick = onClick)
+        )
         .focusable(enabled = enabled, interactionSource = interaction)
 }
 

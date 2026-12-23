@@ -1,5 +1,6 @@
 package app.renzoshiori.client.ui.queue
 
+import androidx.compose.foundation.layout.FlowRow
 import top.levitatemedia.renzo.hub.core.tour.tourAnchor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -316,21 +317,36 @@ fun QueueScreen(
         }
 
         // ── Header ───────────────────────────────────────────────────────
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).tourAnchor("queue-actions"),
+        // Web (queue/page.tsx): `flex justify-between flex-wrap` — the title and
+        // count on one side, the actions on the other, wrapping under on a phone.
+        FlowRow(
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
+          Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(end = 16.dp)) {
             Text(
                 "Queue",
                 style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp, fontWeight = FontWeight.SemiBold),
                 color = RenzoColors.Foreground,
+                maxLines = 1,
+                softWrap = false,
             )
             Text(
                 allItems.size.toString(),
                 style = MaterialTheme.typography.bodyMedium,
                 color = RenzoColors.MutedForeground.copy(alpha = 0.7f),
-                modifier = Modifier.padding(start = 12.dp).weight(1f),
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.padding(start = 12.dp),
             )
+          }
+          FlowRow(
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.tourAnchor("queue-actions"),
+          ) {
             if (libraryState.canOwner) {
                 DpadToggleChip(
                     label = if (viewAllLibraries) "All libraries" else "My library",
@@ -374,11 +390,14 @@ fun QueueScreen(
                 "Jobs",
                 style = MaterialTheme.typography.bodySmall,
                 color = RenzoColors.MutedForeground,
+                maxLines = 1,
+                softWrap = false,
                 modifier = Modifier
                     .clip(RoundedCornerShape(6.dp))
                     .dpadClickable(radius = 6.dp) { jobsOpen = true }
                     .padding(horizontal = 10.dp, vertical = 6.dp),
             )
+          }
         }
 
         // ── Body ─────────────────────────────────────────────────────────
@@ -531,13 +550,17 @@ private fun QueueRow(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
                     )
+                    // Weighted like the title so "×N" and Retry (measured first) keep
+                    // their room on a phone; a long chapter name was squeezing
+                    // Retry into one letter per line. Web: queue-row.tsx flex-none.
                     if (item.chapterLabel.isNotEmpty()) {
                         Text(
                             item.chapterLabel,
                             style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
                             color = RenzoColors.MutedForeground,
                             maxLines = 1,
-                            modifier = Modifier.padding(start = 8.dp),
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(start = 8.dp).weight(1f, fill = false),
                         )
                     }
                     if (item.retries > 0) {
@@ -545,6 +568,8 @@ private fun QueueRow(
                             "×${item.retries}",
                             style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
                             color = RenzoColors.MutedForeground.copy(alpha = 0.7f),
+                            maxLines = 1,
+                            softWrap = false,
                             modifier = Modifier.padding(start = 4.dp),
                         )
                     }
@@ -557,6 +582,8 @@ private fun QueueRow(
                                 textDecoration = TextDecoration.Underline,
                             ),
                             color = RenzoColors.Red.copy(alpha = 0.8f),
+                            maxLines = 1,
+                            softWrap = false,
                             modifier = Modifier
                                 .padding(start = 6.dp)
                                 .dpadClickable(radius = 6.dp, onClick = onRetry),
@@ -585,6 +612,7 @@ private fun QueueRow(
                 style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
                 color = if (isDownloading) Color(0xFF83B9F5) else RenzoColors.MutedForeground,
                 maxLines = 1,
+                softWrap = false,
             )
 
             // Downloading rows are read-only (server-driven) — no actions.
@@ -876,6 +904,8 @@ private fun ConfirmAction(
         },
         style = MaterialTheme.typography.bodySmall,
         color = if (armed) RenzoColors.Red else RenzoColors.MutedForeground,
+        maxLines = 1,
+        softWrap = false,
         modifier = Modifier
             .clip(RoundedCornerShape(6.dp))
             .background(if (armed) RenzoColors.Red.copy(alpha = 0.1f) else Color.Transparent)
