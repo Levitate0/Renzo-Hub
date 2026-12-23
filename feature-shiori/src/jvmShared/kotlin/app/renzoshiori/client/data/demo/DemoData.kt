@@ -308,7 +308,7 @@ internal object DemoData {
         "isWizardSetupComplete" to true, "wizardSetupStepCompleted" to 99, "authenticationEnabled" to true,
         "externalDomain" to "https://manga.example.com", "allowedOrigins" to emptyList<String>(), "sessionExpirationHours" to 24,
         "rememberMeExpirationDays" to 30, "smtpHost" to "", "smtpPort" to 587, "smtpUsername" to "", "smtpPassword" to "",
-        "smtpUseSsl" to true, "smtpFromAddress" to "", "downloadAllChapters" to true, "autoDownloadNewChapters" to true, "redownloadFromTopSource" to true,
+        "smtpUseSsl" to true, "smtpFromAddress" to "", "downloadAllChapters" to true, "autoDownloadNewChapters" to true, "redownloadFromTopSource" to true, "replacePermanentCopies" to false,
         "libraryScanIntervalHours" to 24,
     )
 

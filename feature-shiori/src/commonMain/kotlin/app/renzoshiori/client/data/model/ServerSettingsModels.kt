@@ -77,6 +77,7 @@ data class ServerSettingsDto(
     val autoDownloadNewChapters: Boolean? = null,
     /** Owner switch for re-downloading from a higher-priority source. Null (older servers) = on. */
     val redownloadFromTopSource: Boolean? = null,
+    val replacePermanentCopies: Boolean? = null,
     val libraryScanIntervalHours: Int? = null,
     val storageFolder: String? = null,
     val importFolder: String? = null,

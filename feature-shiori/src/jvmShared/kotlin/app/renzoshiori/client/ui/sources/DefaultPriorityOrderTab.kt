@@ -71,6 +71,7 @@ private val prefsJson = Json { ignoreUnknownKeys = true }
 
 private const val KEY_DEFAULT_ORDER = "defaultSourcePriorityOrder"
 private const val KEY_REDOWNLOAD = "redownloadFromHigherPrioritySources"
+private const val KEY_REPLACE_PERMANENT = "replacePermanentCopies"
 
 private fun parsePrefsObject(json: String?): JsonObject? {
     if (json.isNullOrBlank()) return null
@@ -84,6 +85,9 @@ private fun parseDefaultOrder(json: String?): List<String> {
 
 private fun parseRedownloadEnabled(json: String?): Boolean =
     (parsePrefsObject(json)?.get(KEY_REDOWNLOAD) as? JsonPrimitive)?.booleanOrNull ?: true
+
+private fun parseReplacePermanent(json: String?): Boolean =
+    (parsePrefsObject(json)?.get(KEY_REPLACE_PERMANENT) as? JsonPrimitive)?.booleanOrNull ?: true
 
 /**
  * Round-trips the FULL existing preferences blob and only overrides the one key
@@ -144,9 +148,14 @@ internal fun DefaultPriorityOrderTab(api: SourcesApi?, snackbar: SnackbarHostSta
     val savedOrder = parseDefaultOrder(preferences)
     val isConfigured = savedOrder.isNotEmpty()
     val redownloadEnabled = parseRedownloadEnabled(preferences)
+    val replaceEnabled = parseReplacePermanent(preferences)
+    // Shown only while the owner offers it and upgrades are on (web: useSettings()).
+    var replaceOffered by remember { mutableStateOf(false) }
 
     suspend fun loadAll() {
         preferences = runCatching { api?.me()?.preferences }.getOrNull()
+        replaceOffered = runCatching { api?.settings() }.getOrNull()
+            ?.let { it.replacePermanentCopies == true && it.redownloadFromTopSource != false } ?: false
         runCatching { api?.providers() ?: emptyList() }.getOrNull()?.let { list ->
             installedNames = list.filter { it.isEnabledForMe }.map { it.name }.distinct()
         }
@@ -218,6 +227,18 @@ internal fun DefaultPriorityOrderTab(api: SourcesApi?, snackbar: SnackbarHostSta
         }
     }
 
+    var savingReplace by remember { mutableStateOf(false) }
+    fun handleReplace(on: Boolean) {
+        scope.launch {
+            savingReplace = true
+            val user = runCatching {
+                api?.updateMe(UpdatePreferencesRequestDto(mergePref(null, KEY_REPLACE_PERMANENT, JsonPrimitive(on))))
+            }.getOrNull()
+            savingReplace = false
+            if (user == null) snackbar.showSnackbar("Failed to save the setting") else preferences = user.preferences
+        }
+    }
+
     fun handleReset() {
         val next = if (isConfigured) buildWorkingOrder(savedOrder, installedNames) else emptyList()
         order.clear()
@@ -272,7 +293,10 @@ internal fun DefaultPriorityOrderTab(api: SourcesApi?, snackbar: SnackbarHostSta
                 .padding(top = 8.dp, bottom = 16.dp),
         ) {
             // ── Accent callout ────────────────────────────────────────────────
-            PriorityCallout(isConfigured = isConfigured, redownloadEnabled = redownloadEnabled, savingRedownload = savingRedownload, onRedownload = ::handleRedownload)
+            PriorityCallout(
+                isConfigured = isConfigured, redownloadEnabled = redownloadEnabled, savingRedownload = savingRedownload, onRedownload = ::handleRedownload,
+                replaceOffered = replaceOffered, replaceEnabled = replaceEnabled, savingReplace = savingReplace, onReplace = ::handleReplace,
+            )
 
             if (order.isEmpty()) {
                 Box(
@@ -385,7 +409,10 @@ internal fun DefaultPriorityOrderTab(api: SourcesApi?, snackbar: SnackbarHostSta
 // ─────────────────────────────────────────────────────────────────────────────
 
 @Composable
-private fun PriorityCallout(isConfigured: Boolean, redownloadEnabled: Boolean, savingRedownload: Boolean, onRedownload: (Boolean) -> Unit) {
+private fun PriorityCallout(
+    isConfigured: Boolean, redownloadEnabled: Boolean, savingRedownload: Boolean, onRedownload: (Boolean) -> Unit,
+    replaceOffered: Boolean, replaceEnabled: Boolean, savingReplace: Boolean, onReplace: (Boolean) -> Unit,
+) {
     val shape = RoundedCornerShape(12.dp)
     Row(
         modifier = Modifier
@@ -435,6 +462,16 @@ private fun PriorityCallout(isConfigured: Boolean, redownloadEnabled: Boolean, s
                     "allows it in Server Settings.",
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
             )
+            if (replaceOffered) {
+                SwitchRow(
+                    checked = replaceEnabled,
+                    onCheckedChange = { if (!savingReplace && redownloadEnabled) onReplace(it) },
+                    label = "Replace permanent copies",
+                    hint = "Also re-download a chapter you have from a permanent source when a " +
+                        "higher temporary source has it, and remove the permanent file.",
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp).alpha(if (redownloadEnabled) 1f else 0.5f),
+                )
+            }
         }
     }
 }

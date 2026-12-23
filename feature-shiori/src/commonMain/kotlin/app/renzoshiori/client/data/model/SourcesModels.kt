@@ -98,6 +98,9 @@ data class UpdatePreferencesRequestDto(
 data class NsfwSettingsDto(
     /** "AlwaysHide" | "HideByDefault" | "Show" (JsonStringEnumConverter server-side). */
     val nsfwVisibility: String = "HideByDefault",
+    /** Default priority order tab: the owner's switches; null = older server. */
+    val redownloadFromTopSource: Boolean? = null,
+    val replacePermanentCopies: Boolean? = null,
 )
 
 // ── Source migration (api/migrate) ─────────────────────────────────────────

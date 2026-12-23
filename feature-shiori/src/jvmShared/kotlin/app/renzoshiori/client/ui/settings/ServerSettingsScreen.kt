@@ -1,5 +1,6 @@
 package app.renzoshiori.client.ui.settings
 
+import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -697,6 +698,20 @@ private fun ColumnScope.DownloadSettingsSection(
             "free, download it again from the higher one and remove the old copy. This uses " +
             "extra bandwidth and briefly extra storage. While it is on, each user can still turn " +
             "it off for their own series under Sources › Default Priority Order.",
+    )
+    CardDivider()
+    // Web: disabled while re-downloading from the top source is off.
+    val upgradesOn = s.redownloadFromTopSource != false
+    SwitchRow(
+        checked = s.replacePermanentCopies == true,
+        onCheckedChange = { if (upgradesOn) update(s.copy(replacePermanentCopies = it)) },
+        label = "Let the top source replace permanent copies",
+        hint = "Off: a chapter from a permanent source is kept even when a higher temporary " +
+            "source has it. On: users get a “Replace permanent copies” switch (on by default) " +
+            "under Sources › Default Priority Order, so the top source's copy replaces the " +
+            "permanent file for their series. Your own account has the same switch, so you can " +
+            "offer this to others and keep it off for yourself.",
+        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp).alpha(if (upgradesOn) 1f else 0.5f),
     )
     CardDivider()
     // Web: one `grid gap-4 md:grid-cols-2`, paired in source order.
