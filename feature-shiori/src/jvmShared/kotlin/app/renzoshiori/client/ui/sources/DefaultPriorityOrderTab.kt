@@ -1,5 +1,6 @@
 package app.renzoshiori.client.ui.sources
 
+import app.renzoshiori.client.ui.settings.SwitchRow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -20,7 +21,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DragIndicator
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -59,6 +59,7 @@ import app.renzoshiori.client.ui.theme.RenzoColors
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -82,7 +83,7 @@ private fun parseDefaultOrder(json: String?): List<String> {
 }
 
 private fun parseRedownloadEnabled(json: String?): Boolean =
-    (parsePrefsObject(json)?.get(KEY_REDOWNLOAD) as? JsonPrimitive)?.booleanOrNull ?: false
+    (parsePrefsObject(json)?.get(KEY_REDOWNLOAD) as? JsonPrimitive)?.booleanOrNull ?: true
 
 /**
  * Round-trips the FULL existing preferences blob and only overrides the one key
@@ -90,11 +91,14 @@ private fun parseRedownloadEnabled(json: String?): Boolean =
  * any other) keys already in there — the same unknown-keys-preserved contract
  * lib/utils/priority-prefs.ts follows.
  */
-private fun mergePriorityPrefs(existingJson: String?, order: List<String>): String {
+private fun mergePriorityPrefs(existingJson: String?, order: List<String>): String =
+    mergePref(existingJson, KEY_DEFAULT_ORDER, JsonArray(order.map { JsonPrimitive(it) }))
+
+private fun mergePref(existingJson: String?, key: String, value: JsonElement): String {
     val base = parsePrefsObject(existingJson)
     val merged = buildJsonObject {
-        base?.forEach { (k, v) -> if (k != KEY_DEFAULT_ORDER) put(k, v) }
-        put(KEY_DEFAULT_ORDER, JsonArray(order.map { JsonPrimitive(it) }))
+        base?.forEach { (k, v) -> if (k != key) put(k, v) }
+        put(key, value)
     }
     return merged.toString()
 }
@@ -121,8 +125,8 @@ private fun buildWorkingOrder(saved: List<String>, installedNames: List<String>)
  * Reordering is purely local until Apply is pressed (the same "buffer, then
  * commit" model as the per-series order). Apply only saves the ranking; it does
  * NOT touch any series. "Apply to All Series" is the separate, bigger action
- * that pushes this ranking onto every series you own AND turns on the
- * redownload-on-upgrade system for you.
+ * that pushes this ranking onto every series you own. The re-download switch
+ * is separate and saved on its own.
  */
 @Composable
 internal fun DefaultPriorityOrderTab(api: SourcesApi?, snackbar: SnackbarHostState) {
@@ -201,6 +205,19 @@ internal fun DefaultPriorityOrderTab(api: SourcesApi?, snackbar: SnackbarHostSta
         }
     }
 
+    var savingRedownload by remember { mutableStateOf(false) }
+    fun handleRedownload(on: Boolean) {
+        scope.launch {
+            savingRedownload = true
+            val user = runCatching {
+                // One key, like the web: the server merges it into the stored blob.
+                api?.updateMe(UpdatePreferencesRequestDto(mergePref(null, KEY_REDOWNLOAD, JsonPrimitive(on))))
+            }.getOrNull()
+            savingRedownload = false
+            if (user == null) snackbar.showSnackbar("Failed to save the setting") else preferences = user.preferences
+        }
+    }
+
     fun handleReset() {
         val next = if (isConfigured) buildWorkingOrder(savedOrder, installedNames) else emptyList()
         order.clear()
@@ -230,7 +247,7 @@ internal fun DefaultPriorityOrderTab(api: SourcesApi?, snackbar: SnackbarHostSta
                             append("${result.seriesReordered} of ${result.seriesConsidered} series reordered")
                             if (result.seriesAdopted > 0) append(", ${result.seriesAdopted} series adopted")
                             if (result.chaptersQueued > 0) append(", ${result.chaptersQueued} chapter re-download(s) queued")
-                            append(". Redownload-on-upgrade is now on for you.")
+                            append(".")
                         },
                     )
                 }
@@ -255,7 +272,7 @@ internal fun DefaultPriorityOrderTab(api: SourcesApi?, snackbar: SnackbarHostSta
                 .padding(top = 8.dp, bottom = 16.dp),
         ) {
             // ── Accent callout ────────────────────────────────────────────────
-            PriorityCallout(isConfigured = isConfigured, redownloadEnabled = redownloadEnabled)
+            PriorityCallout(isConfigured = isConfigured, redownloadEnabled = redownloadEnabled, savingRedownload = savingRedownload, onRedownload = ::handleRedownload)
 
             if (order.isEmpty()) {
                 Box(
@@ -368,7 +385,7 @@ internal fun DefaultPriorityOrderTab(api: SourcesApi?, snackbar: SnackbarHostSta
 // ─────────────────────────────────────────────────────────────────────────────
 
 @Composable
-private fun PriorityCallout(isConfigured: Boolean, redownloadEnabled: Boolean) {
+private fun PriorityCallout(isConfigured: Boolean, redownloadEnabled: Boolean, savingRedownload: Boolean, onRedownload: (Boolean) -> Unit) {
     val shape = RoundedCornerShape(12.dp)
     Row(
         modifier = Modifier
@@ -408,23 +425,16 @@ private fun PriorityCallout(isConfigured: Boolean, redownloadEnabled: Boolean) {
                 style = MaterialTheme.typography.bodySmall,
                 color = RenzoColors.MutedForeground,
             )
-            if (redownloadEnabled) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
-                    Icon(
-                        Icons.Filled.CheckCircle,
-                        contentDescription = null,
-                        tint = RenzoColors.Primary.copy(alpha = 0.90f),
-                        modifier = Modifier.size(14.dp),
-                    )
-                    Text(
-                        "Redownload-on-upgrade is currently ON for your series.",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = RenzoColors.Primary.copy(alpha = 0.90f),
-                        modifier = Modifier.padding(start = 6.dp),
-                    )
-                }
-            }
+            // Web: the per-user switch under the callout text (default-priority-order-tab.tsx).
+            SwitchRow(
+                checked = redownloadEnabled,
+                onCheckedChange = { if (!savingRedownload) onRedownload(it) },
+                label = "Re-download from the top source",
+                hint = "When a chapter you have came from a lower source and a higher one has it " +
+                    "free, download it again from the higher one. Only while the server owner " +
+                    "allows it in Server Settings.",
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            )
         }
     }
 }

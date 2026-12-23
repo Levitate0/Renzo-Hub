@@ -689,6 +689,16 @@ private fun ColumnScope.DownloadSettingsSection(
             "higher-priority source stop too.",
     )
     CardDivider()
+    SwitchRow(
+        checked = s.redownloadFromTopSource != false,
+        onCheckedChange = { update(s.copy(redownloadFromTopSource = it)) },
+        label = "Re-download from the top source",
+        hint = "When a chapter on disk came from a lower-priority source and a higher one has it " +
+            "free, download it again from the higher one and remove the old copy. This uses " +
+            "extra bandwidth and briefly extra storage. While it is on, each user can still turn " +
+            "it off for their own series under Sources › Default Priority Order.",
+    )
+    CardDivider()
     // Web: one `grid gap-4 md:grid-cols-2`, paired in source order.
     FieldPair(
         left = {
