@@ -432,7 +432,7 @@ fun WalkthroughOverlay(user: UserDto, onClose: () -> Unit) {
                         "Account: picture, email, password",
                         "Content preferences: languages, 18+",
                         "Devices: where you're signed in, and TV pairing",
-                        if (canOwner) "Site logins: accounts on sources with paid chapters" else null,
+                        "Site logins: accounts on sources with paid chapters",
                         "Scrobbler: connect AniList, MyAnimeList and others",
                         if (notify) "Notifications: new-chapter alerts on this device" else null,
                     ),
